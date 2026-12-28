@@ -10,6 +10,8 @@ import ai.sol.next.i18n.LocalSolLanguage
 import ai.sol.next.i18n.SolLabels
 import ai.sol.next.i18n.solTr
 import ai.sol.next.bg.SolDualDisplayDriver.PreviewSource
+import ai.sol.next.bg.SharedFrameStream
+import ai.sol.next.bg.SharedFrameStream.Pace
 import ai.sol.next.bg.SolMultiVirtualScreenPool.PoolSnapshot
 import ai.sol.next.bg.SolMultiVirtualScreenPool.SlotView
 import ai.sol.next.bg.canStopTask
@@ -384,6 +386,7 @@ internal class ChatPip(
     val share: (() -> Unit)?,
     val sharing: Boolean,
     val shareDetail: String = "",
+    val feed: SharedFrameStream? = null,
 )
 
 /** Sibling of the inset WebView. The original overlay accounts for the bars and IME once. */
@@ -426,10 +429,24 @@ internal fun MobileChatPreview(
         onDispose { if (active != null) app.computerUseShare.stop(active) }
     }
     if (!space.available && active == null) return
-    val rate = active?.feed?.fps?.collectAsState()?.value ?: 0
+    val rate = active?.feed?.rate?.collectAsState()?.value
+    val videoFps = active?.feed?.videoFps?.collectAsState()?.value
+    val submittedFps = active?.feed?.submittedFps?.collectAsState()?.value
     val engine = active?.engine?.collectAsState()?.value.orEmpty()
     val mode = if (active?.liveReactions == true) solTr("已共享至 CLI", "Shared with CLI") else engine
-    val detail = listOfNotNull(mode.takeIf { it.isNotBlank() }, if (rate > 0) "$rate fps" else null).joinToString(" · ")
+    val cadence = when (rate?.pace) {
+        null, Pace.STARTING -> null
+        Pace.WAITING -> solTr("等待新帧", "Waiting for frames")
+        Pace.LOW_INPUT -> solTr("低频更新", "Low input") + " ${rate.fps} fps"
+        Pace.CAPTURE_SLOW -> solTr("采集慢", "Capture slow") + " ${rate.fps} fps"
+        Pace.THERMAL -> solTr("温控", "Thermal") + " ${rate.fps} fps"
+        Pace.LIVE -> when {
+            submittedFps != null && submittedFps > 0 -> solTr("GPU 提交", "GPU submissions") + " $submittedFps fps"
+            videoFps != null && videoFps > 0 -> "H.264 · $videoFps fps"
+            else -> "${rate.fps} fps"
+        }
+    }
+    val detail = listOfNotNull(mode.takeIf { it.isNotBlank() }, cadence).joinToString(" · ")
     val startChatHint = solTr("请先在此聊天发送一条消息，再共享虚拟屏。", "Send a message in this chat before sharing the virtual screen.")
     val idleHint = solTr("请选用已打开应用的空闲虚拟屏，并先结束接管。", "Choose an idle virtual screen with an open app and end manual control first.")
     val failedHint = solTr("未能共享。请检查无障碍、虚拟屏助手及当前应用是否允许共享。", "Could not share. Check Accessibility, the screen helper and whether this app allows sharing.")
@@ -493,6 +510,7 @@ internal fun MobileChatPreview(
             }),
             sharing = active != null,
             shareDetail = detail,
+            feed = active?.feed,
         )
     }
     // Keep the selected screen across transient menus without leaving a

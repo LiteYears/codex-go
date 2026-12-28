@@ -451,7 +451,9 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
             java.util.concurrent.ThreadFactory { work -> Thread(work, "sol-vd-provision").apply { isDaemon = true } },
         ).apply { allowCoreThreadTimeOut(true) }
     }
-    /** 0ms 144Hz (6.94ms) 5-pointer sub-pixel live touch streaming for Multi-Screen Focus Mode (strict FIFO, zero lock-held Binder IPC!). */
+    private val slotLiveFrames = LiveFrameQueue(slotLiveTouchExecutor)
+
+    /** Preserve gesture boundaries. A busy helper only needs the latest pending position. */
     fun commitSlotMultiTouch(
         slotId: String,
         pointerIds: IntArray,
@@ -483,13 +485,18 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
         val normYsCopy = FloatArray(safeCount) { i -> normYs[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.5f }
         val stCopy = states.copyOf(safeCount)
         if (!stillCurrent()) return false
-        slotLiveTouchExecutor.execute {
-            if (!stillCurrent()) return@execute
+        val observed = vd.viewportFlow.value
+        val movesOnly = safeCount > 0 && stCopy.all { it == 1 }
+        return slotLiveFrames.offer(vd, idsCopy, observed?.rotation ?: -1, movesOnly, target?.controlEpoch ?: -1L) {
+            if (!stillCurrent()) return@offer
+            if (observed != vd.viewportFlow.value || !vd.aliveCached || vd.isSecureProtected) {
+                vd.releaseTouchFrame()
+                return@offer
+            }
             val t0 = System.nanoTime()
             runCatching { vd.commitMultiTouchFrameNorm(idsCopy, normXsCopy, normYsCopy, stCopy, safeCount) }
             ai.sol.next.os.SolAdpfEngine.reportHotWork(System.nanoTime() - t0)
         }
-        return true
     }
 
     /** Strict FIFO release of all held pointers on a Focus Mode slot (guaranteed zero ghost fingers). */
@@ -498,9 +505,9 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
             val slot = slots[slotId] ?: return
             if (expected == null) slot.vd else slot.previewDisplay(expected)
         } ?: return
-        slotLiveTouchExecutor.execute {
+        slotLiveFrames.offer(vd, IntArray(0), -1, false) {
             // A task can finish while the finger is down. Release that display, never its replacement.
-            if (expected != null && synchronized(lock) { slots[slotId]?.previewDisplay(expected) !== vd }) return@execute
+            if (expected != null && synchronized(lock) { slots[slotId]?.previewDisplay(expected) !== vd }) return@offer
             runCatching { vd.releaseTouchFrame() }
         }
     }

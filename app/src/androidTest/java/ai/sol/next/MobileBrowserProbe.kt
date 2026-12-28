@@ -24,12 +24,18 @@ import org.json.JSONObject
 /** Component test only. No sign-in, permission grants, agent requests or form submission. */
 class MobileBrowserProbe : Instrumentation() {
     private var enabled = false
+    private var fpsOptions: Bundle? = null
     private var computerUse = false
     private var ccSwitchPhase: String? = null
     private var reloadOnly = false
     private var localProxy: String? = null
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        if (arguments?.getString("sharedFps") == "true") {
+            fpsOptions = Bundle(arguments)
+            start()
+            return
+        }
         reloadOnly = arguments?.getString("browserReload") == "true"
         localProxy = arguments?.getString("testProxyPort")
         ccSwitchPhase = arguments?.getString("ccSwitchUpgrade")
@@ -41,6 +47,12 @@ class MobileBrowserProbe : Instrumentation() {
     override fun onStart() {
         val result = Bundle()
         val test = runCatching {
+            fpsOptions?.let {
+                check(BuildConfig.SOL_CODEX_MOBILE && BuildConfig.DEBUG)
+                check(targetContext.packageName == "ai.sol.next.aurora")
+                verifySharedFps(it, result)
+                return@runCatching
+            }
             check(enabled && BuildConfig.SOL_CODEX_MOBILE && BuildConfig.DEBUG)
             check(Build.MODEL.startsWith("sdk_gphone") && targetContext.packageName == "ai.sol.next.aurora")
             val app = targetContext.applicationContext as SolNextApp

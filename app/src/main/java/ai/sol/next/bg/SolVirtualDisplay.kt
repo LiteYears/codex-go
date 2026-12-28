@@ -128,9 +128,14 @@ class SolVirtualDisplay(
 
     private val readerLock = Any()
     private val surfaceSwitchLock = Any()
+    private val compositeSwapLock = Any()
     @Volatile
     private var reader: ImageReader
-    private val gpuTee: SolGpuVirtualDisplayTee?
+    @Volatile private var gpuTee: SolGpuVirtualDisplayTee? = null
+    private val sharedDirectReady = MutableStateFlow(false)
+    internal val directAvailable = sharedDirectReady.asStateFlow()
+    @Volatile private var sharedHz = 60
+    internal val sharedTargetHz get() = sharedHz
     private val planeReader = SolRgbaPlaneReader()
     private val srgb: ColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
     private val previewPaint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -234,7 +239,7 @@ class SolVirtualDisplay(
         )
     }
 
-    /** Zero-IPC (<5ns) live input viewport from cached rotation for 120Hz sub-pixel multi-touch commits. */
+    /** Zero-IPC (<5ns) live input viewport from cached rotation for high-rate sub-pixel multi-touch commits. */
     private fun liveInputViewport(): SolDisplayGeometry.RenderAndInputViewport =
         SolDisplayGeometry(bufferWidth, bufferHeight, rotationTracker.cachedRotation())
             .resolveRenderAndInputViewport(
@@ -394,6 +399,7 @@ class SolVirtualDisplay(
     /** Called under frameLock. Never block, access pixels or dispatch an action here. */
     internal fun interface SharedFrameListener {
         fun onSharedFrame(epoch: Long, publishedUptimeMs: Long)
+        fun onBufferAvailable(uptimeMs: Long) {}
     }
     /** Count a producer timestamp once. A timestamp of zero means the source
      * provides none, so rely on the already-validated unique producer sequence. */
@@ -408,6 +414,15 @@ class SolVirtualDisplay(
     }
     private val sharedFrameClock = SharedFrameClock()
     private val sharedReader = java.util.concurrent.atomic.AtomicReference<SharedFrameListener?>()
+    private val decodedPreview = java.util.concurrent.atomic.AtomicReference<Any?>()
+    internal fun videoVisible(token: SharedFrameListener, view: Any, visible: Boolean) {
+        if (visible && sharingWith(token)) {
+            decodedPreview.set(view)
+            handler.post { if (decodedPreview.get() === view) previewRing.trimSharedSlots() }
+        } else if (decodedPreview.compareAndSet(view, null) && !destroyed) {
+            handler.post { if (!destroyed && decodedPreview.get() == null) republishPreviewIfCached() }
+        }
+    }
     private var lastPreviewPublishedMs = 0L // Handler thread only.
     private val _lastFreshFrameMs = AtomicLong(0L)
     val lastFreshFrameMs: Long get() = _lastFreshFrameMs.get()
@@ -632,10 +647,13 @@ class SolVirtualDisplay(
 
     /** Return this invocation's exact mark, even if another interaction arrives
      * before Binder returns. A superseded mark cannot wake changedPixels(). */
-    internal fun beginObservedInput(): LiveScreenObservation? {
+    internal fun beginObservedInput(): LiveScreenObservation? = markInput(false)
+
+    private fun markInput(continuous: Boolean): LiveScreenObservation? {
         val now = SystemClock.uptimeMillis()
         _lastInteractionMs.set(now)
-        boostPreview(2_200L)
+        // Re-arm the boost at most five times per second during a continuous drag.
+        if (!continuous || previewBoostUntilMs - now < 2_000L) boostPreview(2_200L)
         resumeWatchIfIdle()
         val mark = if (BuildConfig.SOL_CODEX_MOBILE) LiveScreenObservation(now, _frameEpoch.get(), _lastPixelHash.get()) else null
         if (mark != null) inputObservation = mark
@@ -1207,15 +1225,15 @@ class SolVirtualDisplay(
         displayStage(::destroy) { bindDisplay() }
     }
 
-    private fun createTee(): SolGpuVirtualDisplayTee? {
-        // Skydive Codex Go core: bypass GLES2 OES SurfaceTexture tee on mobile build and bind
-        // VirtualDisplay directly to RGBA_8888 ImageReader. Eliminates blank/stuck AWAITING_FIRST_FRAME
-        // deadlocks across OEM GPUs and removes the competing 144Hz URGENT_DISPLAY EGL thread.
-        if (BuildConfig.SOL_CODEX_MOBILE) return null
+    private fun createTee(shared: Boolean = false): SolGpuVirtualDisplayTee? {
+        // Mobile starts on the compatibility reader. Only an active high-rate
+        // share or a local video consumer needs a second output surface.
+        if (BuildConfig.SOL_CODEX_MOBILE && !shared) return null
         return SolGpuVirtualDisplayTee.create(
             bufferWidth = bufferWidth,
             bufferHeight = bufferHeight,
-            targetRefreshHz = 144f,
+            targetRefreshHz = if (shared) sharedHz.toFloat() else 144f,
+            previousProducer = if (shared) maxOf(nativeAcquisitions.get(), lastCopiedProducer) else 0L,
             onPreviewStateChanged = { active ->
                 val effective = active && !destroyed
                 _directGpuActive.value = effective
@@ -1295,11 +1313,12 @@ class SolVirtualDisplay(
             if (destroyed) return@setOnImageAvailableListener
             val now = SystemClock.uptimeMillis()
             _lastBufferArrivalMs.set(now)
+            sharedReader.get()?.onBufferAvailable(now)
             cadenceClassifier.onBufferArrived(now)
             // The ImageReader already dispatches on our display thread. A second timer
             // races VSYNC (especially after an explicit snapshot) and can coalesce two
             // consecutive producer buffers. Keep the existing thermal cap and retries.
-            if (sharedReader.get() != null && gpuTee == null && !reflexMode &&
+            if ((sharedReader.get() != null || (reflexMode && reflexFrameListener != null)) &&
                 frameIntervalMs <= ACTIVE_FRAME_INTERVAL_MS && !removedBySystem.get() &&
                 !isSecureProtected && consecutiveAcquireFailures == 0
             ) {
@@ -1478,15 +1497,125 @@ class SolVirtualDisplay(
         return health?.takeIf { it.alive && aliveCached }
     }
 
+    private fun displayCadenceHz() = runCatching {
+        val vd = displayManager?.getDisplay(displayId)
+        sharedRefreshTarget(vd?.mode?.refreshRate ?: vd?.refreshRate ?: 60f)
+    }.getOrDefault(60)
+
     internal fun beginSharedRead(token: SharedFrameListener) {
+        sharedHz = displayCadenceHz()
         sharedReader.set(token)
         updateAdaptiveFrameInterval()
+        if (BuildConfig.SOL_CODEX_MOBILE) handler.post {
+            if (!destroyed && sharedReader.get() === token) {
+                // Stay below the UI/render threads, but do not compete at default
+                // priority with CLI, image encoding and background I/O.
+                runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_FOREGROUND) }
+                if (sharedHz > 60 && !sharedThermallyLimited) enableSharedGpu(token)
+            }
+        }
         postInteractiveFrame(ensureRead = true)
     }
 
     internal fun endSharedRead(token: SharedFrameListener) {
-        if (sharedReader.compareAndSet(token, null)) updateAdaptiveFrameInterval()
+        if (!sharedReader.compareAndSet(token, null)) return
+        decodedPreview.set(null)
+        updateAdaptiveFrameInterval()
+        if (BuildConfig.SOL_CODEX_MOBILE) handler.post {
+            if (sharedReader.get() == null && !destroyed) {
+                runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT) }
+                restoreSharedReader()
+                previewRing.trimSharedSlots()
+            }
+        }
     }
+
+    internal val sharedThermallyLimited: Boolean
+        get() = (sharedReader.get() != null || reflexMode) && frameIntervalMs > ACTIVE_FRAME_INTERVAL_MS
+
+    internal fun sharingWith(token: SharedFrameListener): Boolean =
+        !destroyed && !removedBySystem.get() && sharedReader.get() === token && !isSecureProtected
+
+    /** Worker-only. Only one thread owns ImageReader swaps. A failed setup
+     * leaves the current display and the CPU path intact. */
+    internal fun videoSource(token: SharedFrameListener): SolGpuVirtualDisplayTee? {
+        if (!sharingWith(token) || Looper.myLooper() == Looper.getMainLooper()) return null
+        if (Looper.myLooper() == thread.looper) return enableSharedGpu(token)
+        val done = CountDownLatch(1)
+        if (!handler.post {
+                try { enableSharedGpu(token) } finally { done.countDown() }
+            }) return null
+        return if (done.await(1500L, TimeUnit.MILLISECONDS) && sharingWith(token)) gpuTee else null
+    }
+
+    internal fun videoAllowed(token: SharedFrameListener, source: SolGpuVirtualDisplayTee): Boolean =
+        sharingWith(token) && source === gpuTee && launchFence == null &&
+            _displayState.value == DisplayContentState.ACTIVE && hasNonBlackFrame
+
+    private fun enableSharedGpu(token: SharedFrameListener): SolGpuVirtualDisplayTee? = synchronized(surfaceSwitchLock) {
+        if (!sharingWith(token) || reflexMode || measurementOnly) return@synchronized null
+        gpuTee?.let { return@synchronized it }
+        val tee = runCatching { createTee(shared = true) }.getOrNull() ?: return@synchronized null
+        val replacement = runCatching { createImageReader(false).also { attachListener(it) } }.getOrNull()
+        val target = tee.producerSurface
+        tee.setAiContinuousIntervalMs(1L)
+        tee.setPreviewRotation(previewRotationFor(_rotation.value))
+        val ready = replacement != null && target != null && runCatching {
+            tee.attachAiSurface(replacement.surface, bufferWidth, bufferHeight) &&
+                sharingWith(token) && shell.replaceDisplaySurface(displayId, target)
+        }.getOrDefault(false)
+        if (!ready) {
+            tee.release()
+            runCatching { replacement?.close() }
+            return@synchronized null
+        }
+        val previous = reader
+        val baseline = frameEpoch
+        gpuTee = tee
+        reader = replacement
+        pendingQueuedFrames.set(0)
+        runCatching { previous.close() }
+        updateAdaptiveFrameInterval()
+        sharedDirectReady.value = true
+        // Some vendor EGL implementations accept a window but never deliver
+        // the first image. Require a confirmed publication before trusting it.
+        handler.postDelayed({
+            if (!destroyed && gpuTee === tee && frameEpoch == baseline && !isSecureProtected) {
+                restoreSharedReader()
+            }
+        }, 900L)
+        tee
+    }
+
+    private fun restoreSharedReader() = synchronized(surfaceSwitchLock) {
+        val tee = gpuTee ?: return@synchronized
+        if (destroyed || !BuildConfig.SOL_CODEX_MOBILE) return@synchronized
+        val fresh = runCatching { createImageReader(false) }.getOrNull() ?: return@synchronized
+        if (!runCatching {
+            attachListener(fresh)
+            synchronized(compositeSwapLock) {
+                shell.replaceDisplaySurface(displayId, fresh.surface).also { if (it) gpuTee = null }
+            }
+        }.getOrDefault(false)) {
+            fresh.close()
+            return@synchronized
+        }
+        val previous = reader
+        nativeAcquisitions.set(maxOf(nativeAcquisitions.get(), tee.frameCount, lastCopiedProducer))
+        reader = fresh
+        sharedDirectReady.value = false
+        _directGpuActive.value = false
+        directSurfaceRef = null
+        pendingQueuedFrames.set(0)
+        drainAndDiscardPendingImages(previous)
+        tee.release()
+        runCatching { previous.close() }
+        scheduleFrameReadOnHandler()
+    }
+
+    private fun fastSharedPreview() = BuildConfig.SOL_CODEX_MOBILE && previewVisible &&
+        sharedReader.get() != null && !reflexMode && !useGpuCapture &&
+        frameIntervalMs <= ACTIVE_FRAME_INTERVAL_MS && !_directGpuActive.value
 
     private fun updateAdaptiveFrameInterval() {
         val baseInterval = if (BuildConfig.SOL_CODEX_MOBILE) {
@@ -1511,23 +1640,26 @@ class SolVirtualDisplay(
             }
         }
         val thermalTier = ai.sol.next.os.SolAdpfEngine.thermalTier.value
-        frameIntervalMs = if (!reflexMode && thermalTier == ai.sol.next.os.SolAdpfEngine.ThermalTier.SEVERE_THROTTLED) {
+        frameIntervalMs = if (thermalTier == ai.sol.next.os.SolAdpfEngine.ThermalTier.SEVERE_THROTTLED) {
             maxOf(baseInterval, 66L)
         } else {
             baseInterval
         }
         gpuTee?.let { tee ->
-            val aiInterval = if (tee.hasAttachedPreview && !reflexMode && sharedReader.get() == null) 250L else frameIntervalMs
+            tee.setSharedThermalLimit(sharedThermallyLimited)
+            val aiInterval = when {
+                (sharedReader.get() != null || (reflexMode && reflexFrameListener != null)) && !sharedThermallyLimited -> 1L
+                tee.hasAttachedPreview && !reflexMode && sharedReader.get() == null -> 250L
+                else -> frameIntervalMs
+            }
             tee.setAiContinuousIntervalMs(aiInterval)
         }
     }
 
-    /**
-     * Enables high-rate 50–60 FPS `ImageReader` capture while System-1 visual-motor servo (`os_realtime_play`)
-     * is running, ensuring sub-20ms frame freshness while keeping 120Hz GPU Tee preview active simultaneously.
-     */
+    /** The controller consumes new buffers independently of preview publication. */
     fun setReflexFrameListener(listener: ((Bitmap) -> Unit)?) {
         reflexFrameListener = listener
+        if (reflexMode) updateAdaptiveFrameInterval()
     }
 
     fun setReflexMode(active: Boolean) {
@@ -1620,7 +1752,10 @@ class SolVirtualDisplay(
     fun setPreviewVisible(visible: Boolean) {
         if (!visible && previewVisible) hiddenSince = SystemClock.uptimeMillis()
         previewVisible = visible
-        if (!visible) interactiveMode = false
+        if (!visible) {
+            interactiveMode = false
+            if (BuildConfig.SOL_CODEX_MOBILE) previewRing.trimSharedSlots()
+        }
         else {
             hiddenSince = 0L
             resumeWatchIfIdle()
@@ -1897,7 +2032,7 @@ class SolVirtualDisplay(
                     maxWidth = previewMaxW,
                     alreadyRotatedByContent = rotatesWithContent,
                 )
-                val dstBmp = previewRing.acquireWritable(dstW, dstH, nowMs) ?: return@synchronized null
+                val dstBmp = previewRing.acquireWritable(dstW, dstH, nowMs, fastSharedPreview(), sharedHz) ?: return@synchronized null
                 try {
                     renderUprightFrameInto(
                         buffer = f,
@@ -2131,11 +2266,13 @@ class SolVirtualDisplay(
                     imageReleased = runCatching { image.close() }.isSuccess
                 }
 
-                // A collapsed thumbnail has six slots with a 200ms reuse fence. Pace
-                // only the miniature UI, keeping its final frame if a burst stops. All
-                // full-size copies and model wakeups have already happened above.
-                val previewDue = sharedPreviewDeadline(lastPreviewPublishedMs, nowMs, interactiveMode)
-                val deferPreview = sharingCpu && previewDue > nowMs && _liveFrames.value != null &&
+                // Only a visible, actively shared preview may grow its ring. The
+                // full-size copy and model notification never wait for a UI slot.
+                val fastPreview = sharingCpu && fastSharedPreview()
+                val previewDue = sharedPreviewDeadline(lastPreviewPublishedMs, nowMs, interactiveMode, fastPreview, sharedHz)
+                val decoded = sharingCpu && !interactiveMode && decodedPreview.get() != null &&
+                    _liveFrames.value != null && _rotation.value == capturedGeometry.normalizedRotation
+                val deferPreview = !decoded && sharingCpu && previewDue > nowMs && _liveFrames.value != null &&
                     _rotation.value == capturedGeometry.normalizedRotation &&
                     canRepublishDeferred(frameEpoch)
                 if (deferPreview) deferredBitmap.defer(frameEpoch, previewDue)
@@ -2158,7 +2295,7 @@ class SolVirtualDisplay(
                     _frameSeq.value = _frameSeq.value + 1L
                     return
                 }
-                if ((!previewVisible || _directGpuActive.value) && !reflexMode && !useGpuCapture) {
+                if ((!previewVisible || _directGpuActive.value || decoded) && !reflexMode && !useGpuCapture) {
                     val sig = synchronized(frameLock) {
                         val f = fullFrame
                         if (destroyed || f == null || f.isRecycled) {
@@ -2237,7 +2374,7 @@ class SolVirtualDisplay(
                         }
                     }
                     val dstBmp = if (shouldPublishPreview) {
-                        val pooled = previewRing.acquireWritable(dstW, dstH, nowMs)
+                        val pooled = previewRing.acquireWritable(dstW, dstH, nowMs, fastPreview, sharedHz)
                         if (pooled != null) {
                             publishFromRing = true
                             pooled
@@ -2247,7 +2384,7 @@ class SolVirtualDisplay(
                         } else {
                             // Do not allocate beyond the ring or replay an unchecked hardware buffer.
                             if (canRepublishDeferred(frameEpoch)) {
-                                deferredBitmap.defer(frameEpoch, nowMs + RING_REUSE_COOLDOWN_MS + 1L)
+                                deferredBitmap.defer(frameEpoch, previewRing.nextWritableTime(nowMs))
                             }
                             return@synchronized null
                         }
@@ -2407,7 +2544,7 @@ class SolVirtualDisplay(
      * A swap is not proof of freshness: the observer must still see a new non-black frame.
      */
     internal fun requestStaticSharedFrame(epoch: Long, wait: VirtualFrameWait, current: () -> Boolean) {
-        if (!BuildConfig.SOL_CODEX_MOBILE || gpuTee != null) return
+        if (!BuildConfig.SOL_CODEX_MOBILE) return
         handler.post {
             if (destroyed || removedBySystem.get() || isSecureProtected || explicitRecovery.get() ||
                 _displayState.value != DisplayContentState.ACTIVE || frameEpoch != epoch ||
@@ -2418,7 +2555,16 @@ class SolVirtualDisplay(
             if (destroyed || removedBySystem.get() || isSecureProtected || explicitRecovery.get() ||
                 _displayState.value != DisplayContentState.ACTIVE || frameEpoch != epoch ||
                 wait.remaining() == 0L || !current()) return@post
-            recreateCpuReaderOnHandler("shared_still_frame", force = true)
+            val tee = gpuTee
+            if (tee == null) recreateCpuReaderOnHandler("shared_still_frame", force = true)
+            else tee.requestFreshComposite { surface ->
+                synchronized(compositeSwapLock) {
+                    !destroyed && gpuTee === tee && !removedBySystem.get() && !isSecureProtected &&
+                        !explicitRecovery.get() && _displayState.value == DisplayContentState.ACTIVE &&
+                        frameEpoch == epoch && wait.remaining() > 0L && current() &&
+                        shell.replaceDisplaySurface(displayId, surface)
+                }
+            }
         }
     }
 
@@ -3015,7 +3161,7 @@ class SolVirtualDisplay(
     private fun showPinch(
         cx: Int, cy: Int, startHalf: Int, endHalf: Int, duration: Long, width: Int, height: Int,
     ) {
-        val steps = (duration / 16L).toInt().coerceIn(8, 36)
+        val steps = (duration * displayCadenceHz() / 1000L).toInt().coerceIn(8, 360)
         val from = startHalf.coerceIn(24, 900).toFloat()
         val to = endHalf.coerceIn(24, 900).toFloat()
         val paths = List(2) { index ->
@@ -3151,7 +3297,7 @@ class SolVirtualDisplay(
                 ) { rx, ry -> correction.point(rx, ry) }
             } else {
                 // Pure 1:1 native mode: still densify long spans (>48px) in sub-pixel Float space so
-                // 2-to-5-finger complex gestures stream smoothly at up to 142Hz with zero coarse jumps!
+                // 2-to-5-finger complex gestures stream smoothly at up to 144Hz with zero coarse jumps!
                 ComplexTouchGeometry.densifyAndCalibrateTimedPath(
                     rawPoints = rawTimed,
                     maxSegmentPx = 48f,
@@ -3181,7 +3327,7 @@ class SolVirtualDisplay(
         }
     }
 
-    /** Starts the persistent 60Hz Live-Pointer Servo ("see-while-acting" zero-lift dual-thumb engine). */
+    /** Starts the display-paced Live-Pointer Servo ("see-while-acting" zero-lift dual-thumb engine). */
     fun startLiveTouchNorm(
         joyAnchorX: Int,
         joyAnchorY: Int,
@@ -3215,7 +3361,7 @@ class SolVirtualDisplay(
         }.onFailure(::handleShellError).getOrDefault(false)
     }
 
-    /** Non-blocking `<0.4ms` 30–60Hz live pointer target & velocity update while fingers stay pressed. */
+    /** Non-blocking `<0.4ms` display-paced live pointer target & velocity update while fingers stay pressed. */
     fun updateLiveTouchNorm(
         joyDown: Boolean,
         joyTargetX: Int,
@@ -3262,7 +3408,7 @@ class SolVirtualDisplay(
         }.onFailure(::handleShellError).getOrDefault(false)
     }
 
-    /** Cleanly terminates the persistent 60Hz Live-Pointer Servo with guaranteed pointer release. */
+    /** Cleanly terminates the display-paced Live-Pointer Servo with guaranteed pointer release. */
     fun stopLiveTouch() {
         runCatching { shell.stopLiveTouch(displayId) }.onFailure(::handleShellError)
     }
@@ -3282,7 +3428,7 @@ class SolVirtualDisplay(
     ): Boolean {
         if (destroyed) return false
         val n = minOf(count.coerceIn(0, 5), pointerIds.size, normXs.size, normYs.size, states.size)
-        if (n > 0) notifyActivityInteraction()
+        if (n > 0) markInput(true)
         val vp = liveInputViewport()
         val spanX = (vp.inputWidth - 1).coerceAtLeast(0).toFloat()
         val spanY = (vp.inputHeight - 1).coerceAtLeast(0).toFloat()
@@ -3325,7 +3471,7 @@ class SolVirtualDisplay(
         p2y: Float,
     ): Boolean {
         if (destroyed) return false
-        if (activeMask != 0) notifyActivityInteraction()
+        if (activeMask != 0) markInput(true)
         val vp = liveInputViewport()
         val activeCount = Integer.bitCount(activeMask and 0x7)
         val map = inputMap(vp, if (activeCount <= 1) VirtualInputProfile.Kind.PATH else VirtualInputProfile.Kind.MULTI)
@@ -3498,21 +3644,19 @@ class SolVirtualDisplay(
         val maxX = (logicalW - 1).toFloat()
         val maxY = (logicalH - 1).toFloat()
         // Zero artificial lateral arc drift: exact sub-pixel minimum-jerk trajectory for 100% precision!
-        val points = 16
+        val knots = swipeKnots(dur, if (sharedReader.get() != null) sharedHz else displayCadenceHz())
+        val points = knots.size
         if (timedInputAvailable) {
             val vp = liveInputViewport()
             if (logicalW == vp.inputWidth && logicalH == vp.inputHeight) {
                 val correction = inputMap(vp, VirtualInputProfile.Kind.PATH)
                 val rawTimed = ArrayList<ComplexTouchGeometry.TimedPoint>(points + 1)
-                var prevT = -1L
                 for (i in 0 until points) {
-                    val u = i.toFloat() / (points - 1).coerceAtLeast(1)
+                    val u = knots[i].toFloat() / dur
                     val eased = ComplexTouchGeometry.minimumJerk(u)
                     val rx = (fx1 + (fx2 - fx1) * eased).coerceIn(0f, maxX)
                     val ry = (fy1 + (fy2 - fy1) * eased).coerceIn(0f, maxY)
-                    val t = if (i == 0) 0L else ((dur * i) / (points - 1).coerceAtLeast(1)).coerceAtLeast(prevT + 1L)
-                    prevT = t
-                    rawTimed.add(ComplexTouchGeometry.TimedPoint(rx, ry, t))
+                    rawTimed.add(ComplexTouchGeometry.TimedPoint(rx, ry, knots[i]))
                 }
                 val calTimed = if (correction != null) {
                     ComplexTouchGeometry.densifyAndCalibrateTimedPath(rawTimed, 48f, SolTouchTimeline.MAX_POINTS) { rx, ry ->
@@ -3543,11 +3687,11 @@ class SolVirtualDisplay(
         val ys = IntArray(points)
         val times = LongArray(points)
         for (i in 0 until points) {
-            val u = i.toFloat() / (points - 1).coerceAtLeast(1)
+            val u = knots[i].toFloat() / dur
             val eased = ComplexTouchGeometry.minimumJerk(u)
             xs[i] = (fx1 + (fx2 - fx1) * eased).roundToInt().coerceIn(0, logicalW - 1)
             ys[i] = (fy1 + (fy2 - fy1) * eased).roundToInt().coerceIn(0, logicalH - 1)
-            times[i] = ((dur * i) / (points - 1).coerceAtLeast(1))
+            times[i] = knots[i]
         }
         return dispatchStroke(xs, ys, times, logicalW, logicalH)
     }
@@ -4285,7 +4429,8 @@ class SolVirtualDisplay(
     }
 
     /**
-     * Lease-safe, non-recycling ARGB_8888 Bitmap Ring Pool (8 slots, 150ms reuse cooldown):
+     * Lease-safe, non-recycling ARGB_8888 pool. Only active shared previews
+     * can expand beyond the normal ring, with the same reuse cooldown.
      * Drops steady-state preview Bitmap allocations to 0 MB/s while NEVER calling `.recycle()`
      * on Compose-emitted bitmaps (zero `Canvas: trying to use a recycled bitmap` crashes!).
      * When all slots are temporarily busy/leased, returns `null` to defer publication cleanly
@@ -4310,7 +4455,7 @@ class SolVirtualDisplay(
 
         fun acquireWritableSlot(w: Int, h: Int, nowMs: Long): Bitmap? = acquireWritable(w, h, nowMs)
 
-        fun acquireWritable(w: Int, h: Int, nowMs: Long): Bitmap? {
+        fun acquireWritable(w: Int, h: Int, nowMs: Long, shared: Boolean = false, hz: Int = 60): Bitmap? {
             val safeW = w.coerceAtLeast(1)
             val safeH = h.coerceAtLeast(1)
             synchronized(lock) {
@@ -4338,7 +4483,8 @@ class SolVirtualDisplay(
                     candidate.inFlight = true
                     return candidate.bitmap
                 }
-                if (slots.size >= maxSlots) {
+                val limit = if (shared) sharedSlotLimit(safeW, safeH, maxSlots, hz) else maxSlots
+                if (slots.size >= limit) {
                     // All pooled slots are temporarily busy/leased/cooling down: defer publication
                     // instead of allocating unpooled untracked Bitmaps that break markPublished()!
                     return null
@@ -4380,6 +4526,26 @@ class SolVirtualDisplay(
             synchronized(lock) {
                 val s = slots.firstOrNull { it.bitmap === bitmap } ?: return
                 s.activeLeases = (s.activeLeases - 1).coerceAtLeast(0)
+            }
+        }
+
+        fun nextWritableTime(nowMs: Long): Long = synchronized(lock) {
+            var due = nowMs + reuseCooldownMs
+            for (slot in slots) {
+                if (slot !== currentPublished && !slot.inFlight && slot.activeLeases == 0 && !slot.bitmap.isRecycled) {
+                    due = minOf(due, slot.lastEmittedMs + reuseCooldownMs)
+                }
+            }
+            maxOf(nowMs + 1L, due)
+        }
+
+        fun trimSharedSlots() = synchronized(lock) {
+            // Never recycle a bitmap already submitted to Compose, even after
+            // the panel disappears. Only drop unused pool references.
+            for (i in slots.lastIndex downTo 0) {
+                if (slots.size <= maxSlots) break
+                val slot = slots[i]
+                if (slot !== currentPublished && !slot.inFlight && slot.activeLeases == 0) slots.removeAt(i)
             }
         }
 
@@ -4460,8 +4626,37 @@ class SolVirtualDisplay(
             return 34L
         }
 
-        internal fun sharedPreviewDeadline(last: Long, now: Long, expanded: Boolean): Long =
-            if (expanded || last <= 0L || now < last) now else maxOf(now, last + RING_REUSE_COOLDOWN_MS / (MAX_RING_SLOTS - 1))
+        internal fun sharedRefreshTarget(rate: Float): Int = SolTouchTimeline.refreshHz(rate)
+
+        // Align sparse curve anchors with the shell's absolute sampling grid.
+        // Only anchors are mandatory. Late interpolated MOVEs can be skipped.
+        internal fun swipeKnots(durationMs: Long, hz: Int): LongArray {
+            val rate = hz.coerceIn(1, 144)
+            val frames = ((durationMs * rate + 500L) / 1000L).toInt().coerceAtLeast(1)
+            val segments = minOf(15, frames)
+            return LongArray(segments + 1) { i ->
+                if (i == segments) durationMs
+                else ((i * frames + segments / 2) / segments * 1000L + rate / 2) / rate
+            }
+        }
+
+        // Cover the 200 ms reuse fence plus two slots for jitter/leases. The
+        // memory cap also bounds high-rate CPU fallback on very tall phones.
+        internal fun sharedSlotLimit(w: Int, h: Int, base: Int = MAX_RING_SLOTS, hz: Int = 60): Int {
+            if (w <= 0 || h <= 0) return base
+            val wanted = (hz.coerceIn(1, 144) * RING_REUSE_COOLDOWN_MS + 999L) / 1000L + 2
+            val budgetMb = if (hz > 60 && Runtime.getRuntime().maxMemory() >= 384L * 1024 * 1024) 64L else 32L
+            val affordable = (budgetMb * 1024 * 1024 / 4 / w / h).toInt()
+            return maxOf(base, minOf(wanted.toInt(), affordable))
+        }
+
+        internal fun sharedPreviewDeadline(last: Long, now: Long, expanded: Boolean, fast: Boolean = false, hz: Int = 60): Long =
+            when {
+                last <= 0L || now < last -> now
+                fast -> maxOf(now, last + (1000L / hz.coerceIn(60, 144) - 2L))
+                expanded -> now
+                else -> maxOf(now, last + RING_REUSE_COOLDOWN_MS / (MAX_RING_SLOTS - 1))
+            }
         internal fun needsSnapshotBlit(stale: Boolean, attached: Boolean, reflex: Boolean, alreadyDrained: Boolean) =
             stale || (attached && !reflex && !alreadyDrained)
 

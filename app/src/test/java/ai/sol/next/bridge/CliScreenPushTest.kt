@@ -2,6 +2,7 @@
 package ai.sol.next.bridge
 
 import kotlinx.coroutines.*
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -14,7 +15,55 @@ class CliScreenPushTest {
         lines.add(Json.parseToJsonElement(it).jsonObject)
     }, { now }, {})
     private fun event(seq: Int) = CliScreenPush.Change(seq, listOf("untrusted-$seq"), null, now)
+    private fun image(seq: Int) = CliScreenPush.Change(seq, emptyList(), byteArrayOf(seq.toByte()), now)
     private fun nonce(index: Int = 0) = lines[index].getValue("signal").jsonPrimitive.content
+
+    @Test fun continuousMotionDeliversTheNewestImageWithoutWaitingForMotionToEnd() = runTest {
+        val sub = create(this)
+        try {
+            assertTrue(sub.arm("turn", "Describe motion", false))
+            // Five offers at 7 ms intervals keep a trailing debounce from firing.
+            for (seq in 1..5) {
+                sub.offer(image(seq))
+                delay(7)
+            }
+            assertEquals(1, lines.size)
+            val first = sub.claim(nonce())!!
+            assertEquals(5, first.change.seq)
+            // Slow consumer: one ticket in flight, one latest sample, no backlog.
+            for (seq in 6..149) {
+                sub.offer(image(seq))
+                delay(7)
+            }
+            assertEquals(1, lines.size)
+            assertTrue(sub.valid(first))
+            sub.feedback("DONE", first.nonce)
+            assertEquals(2, lines.size)
+            assertEquals(149, sub.claim(nonce(1))!!.change.seq)
+            assertEquals(setOf("threadId", "signal"), lines.last().keys)
+        } finally {
+            sub.close()
+        }
+    }
+
+    @Test fun labelsPreemptVisualDeadlineAndRevocationRetiresPendingImages() = runTest {
+        val sub = create(this)
+        assertTrue(sub.arm("turn", "Describe changes", false))
+        sub.offer(image(1))
+        delay(7)
+        sub.offer(event(2))
+        assertEquals(2, sub.claim(nonce())!!.change.seq)
+        sub.offer(event(3))
+        sub.offer(image(4))
+        sub.feedback("DONE", nonce())
+        assertEquals(3, sub.claim(nonce(1))!!.change.seq)
+        sub.feedback("DONE", nonce(1))
+        sub.offer(image(5))
+        delay(7)
+        sub.close()
+        delay(100)
+        assertEquals(2, lines.size)
+    }
 
     @Test fun singleFlightCoalescesAndChecksReceipts() = runBlocking {
         val sub = create(this)

@@ -1,11 +1,64 @@
 // Copyright 2026 codex go. SPDX-License-Identifier: Apache-2.0
 package ai.sol.next.bridge
 
+import ai.sol.next.bridge.LiveScreenWake.Trigger
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class LiveScreenMonitorTest {
+    @Test fun textFallbackReactsToFramesWithoutPollingAnUnchangedDisplay() = runTest {
+        var now = 500L
+        var epoch = 2L
+        var event = 0L
+        var interrupt = false
+        val wake = LiveScreenWake(false, { now }, { epoch }, { event }) { seen, cursor, timeout, eventOnly ->
+            when {
+                event > cursor || (!eventOnly && epoch > seen) -> true
+                interrupt && eventOnly -> {
+                    now += 7L
+                    event = now
+                    true
+                }
+                else -> {
+                    now += timeout
+                    false
+                }
+            }
+        }
+        assertEquals(Trigger.CHECK_LABELS, wake.next(1, 0))
+        assertEquals(500L, now)
+        // During an animation check the newest tree at most once per probe window.
+        epoch += 14
+        now += 7
+        assertEquals(Trigger.CHECK_LABELS, wake.next(1, 0))
+        assertEquals(596L, now)
+        // Real label signals bypass the remaining cooldown.
+        epoch++
+        interrupt = true
+        assertEquals(Trigger.READ, wake.next(1, 0))
+        assertEquals(603L, now)
+        assertEquals(Trigger.IDLE, wake.next(epoch, event))
+        interrupt = false
+        epoch++
+        assertEquals(Trigger.CHECK_LABELS, wake.next(epoch - 1, event))
+        // Even if no full capture was needed, the same frame is not rechecked.
+        assertEquals(Trigger.IDLE, wake.next(epoch - 1, event))
+    }
+
+    @Test fun imageRouteWakesOnEveryNewPublicationAndConflatesDuringCapture() = runTest {
+        var epoch = 2L
+        val wake = LiveScreenWake(true, { 1000L }, { epoch }, { 0L }) { seen, _, _, eventOnly ->
+            assertFalse(eventOnly)
+            epoch > seen
+        }
+        assertEquals(Trigger.READ, wake.next(1, 0))
+        epoch = 145L
+        assertEquals(Trigger.READ, wake.next(2, 0))
+        assertEquals(Trigger.IDLE, wake.next(145, 0))
+    }
+
     private fun screen(value: String) = Json.parseToJsonElement(
         value.substringAfter("<live_virtual_screen>").substringBefore("</live_virtual_screen>"),
     ).jsonObject

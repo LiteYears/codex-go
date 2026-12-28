@@ -433,6 +433,7 @@ class SolDualDisplayDriver(
         val frames = vd.liveFrames
         val viewport = vd.viewportFlow
         val directActive = vd.directGpuActive
+        val directAvailable = vd.directAvailable
         val content = vd.displayState
     }
     private val _virtualPreviewSource = MutableStateFlow<PreviewSource?>(null)

@@ -94,17 +94,21 @@ internal class CliScreenPush(
 
     @Synchronized fun offer(change: Change) {
         if (origin == null || closed) return
-        // Ignore encoder noise following a text update. A continuous animation
-        // does not justify a new inference for every frame.
+        // A verified label takes priority over nearby encoder noise.
         if (change.jpeg != null && pending?.labels?.isNotEmpty() == true) return
+        val replacingImage = pending?.jpeg != null
         pending = change
-        settle?.cancel()
-        settle = null
-        if (change.jpeg == null) dispatch()
-        else settle = scope.launch {
-            delay(78)
+        if (change.jpeg == null) {
+            settle?.cancel()
+            settle = null
+            dispatch()
+        } else if (!replacingImage) settle = scope.launch {
+            // One deadline from the FIRST image. A trailing debounce would
+            // never fire on continuous motion. Keep replacing the sample,
+            // including while a claimed request is still in flight.
+            delay(VISUAL_WINDOW_MS)
             synchronized(this@CliScreenPush) {
-                if (pending === change) {
+                if (settle === coroutineContext[Job]) {
                     settle = null
                     dispatch()
                 }
@@ -174,6 +178,7 @@ internal class CliScreenPush(
     private fun trace(detail: String) = log("push $detail at_ms=${clock()}")
 
     companion object {
+        internal const val VISUAL_WINDOW_MS = 32L
         private val id = Regex("[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}")
         fun validFocus(value: String) = value.isNotBlank() && value.length <= 200 && value.none { it.isISOControl() }
         // Only promote an explicit, short, ongoing reporting request. The primary CLI

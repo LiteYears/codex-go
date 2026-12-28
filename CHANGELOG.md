@@ -1,3 +1,15 @@
+## v0.3.9 (Build 1111) — 2026-12-28
+
+[Android ARM64 发布页与校验 / Release](https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.9-build.1111)
+
+- 【新增】虚拟屏小窗支持原分辨率实时预览。
+- 【优化】根据设备刷新率调整画面和触控节奏，连续滑动更流畅。
+- 【修复】改善部分设备上小窗画面滞后、拖动不跟手的问题。
+
+- [Added] A live preview that keeps the virtual screen’s original resolution.
+- [Improved] Video and touch timing adapt to the display refresh rate for smoother swipes.
+- [Fixed] Reduced preview lag and delayed dragging on some devices.
+
 ## v0.3.9 (Build 1110) — 2026-12-28
 
 [Android ARM64 发布页与校验 / Release](https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.9-build.1110)

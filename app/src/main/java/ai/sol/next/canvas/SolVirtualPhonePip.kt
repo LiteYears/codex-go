@@ -666,6 +666,7 @@ internal fun VirtualPhoneOverlayContent(
                     onShare = chat?.share,
                     sharing = chat?.sharing == true,
                     shareDetail = chat?.shareDetail.orEmpty(),
+                    videoFeed = chat?.feed,
                     expanded = expanded,
                     imeOpen = imeOpen,
                     isTaskRunning = isTaskRunning,
@@ -919,6 +920,7 @@ private fun FloatingVirtualPhonePip(
     onShare: (() -> Unit)?,
     sharing: Boolean,
     shareDetail: String,
+    videoFeed: ai.sol.next.bg.SharedFrameStream?,
     expanded: Boolean,
     imeOpen: Boolean,
     isTaskRunning: Boolean,
@@ -977,6 +979,7 @@ private fun FloatingVirtualPhonePip(
     // CPU preview generation stops when the GPU tee owns the display. Observe viewport
     // changes independently of bitmap publication, including rotations of square displays.
     val viewport = previewSource?.viewport?.collectAsState()?.value
+    val directAvailable = previewSource?.directAvailable?.collectAsState()?.value == true
     val directActive = previewSource?.directActive?.collectAsState()?.value == true && expanded
     val frameGeom = frames.dimensions
     val preview = SolPipSizing.previewGeometry(
@@ -1580,9 +1583,10 @@ private fun FloatingVirtualPhonePip(
                                 expanded = expanded,
                                 isTouchInteractive = isTouchInteractive && frameLabel == null,
                                 sharing = sharing,
+                                videoFeed = videoFeed,
                                 hasShellVd = hasShellVd,
                                 isReadOnlyMirror = isReadOnlyMirror,
-                                useDirectGpuSurface = allowTexture && !ai.sol.next.BuildConfig.SOL_CODEX_MOBILE,
+                                useDirectGpuSurface = allowTexture && (!ai.sol.next.BuildConfig.SOL_CODEX_MOBILE || directAvailable),
                                 innerShape = inner,
                                 onTapNorm = onTapNorm,
                                 onLongPressNorm = onLongPressNorm,
@@ -1985,6 +1989,7 @@ private fun PipLiveFrameViewport(
     expanded: Boolean,
     isTouchInteractive: Boolean,
     sharing: Boolean,
+    videoFeed: ai.sol.next.bg.SharedFrameStream?,
     hasShellVd: Boolean,
     isReadOnlyMirror: Boolean,
     useDirectGpuSurface: Boolean,
@@ -2088,7 +2093,7 @@ private fun PipLiveFrameViewport(
                         // personal gesture with an already queued model action.
                         expanded && sharing -> Modifier.pointerInput(Unit) { detectTapGestures {} }
                         useNativeMultiTouch -> {
-                            // 0ms 5-finger 120Hz real-time game & app touch streaming (NO outer pinch hijack!)
+                            // Forward each native pointer sample, including simultaneous fingers.
                             Modifier.pointerInput(expanded, isTouchInteractive, hasShellVd, preview, personalTouch.key) {
                                 runUniversalLiveMultiTouch(
                                     coroutineScope = scope,
@@ -2403,7 +2408,22 @@ private fun PipLiveFrameViewport(
                 )
             }
 
-            if (!directVisible) {
+            val stream = videoFeed?.takeIf {
+                !expanded && sharing && !mustClearFrame && hasShellVd &&
+                    preview.rotation == Surface.ROTATION_0 && !isReadOnlyMirror
+            }
+            var playingVideo by remember(stream) { mutableStateOf(false) }
+            if (stream != null) {
+                key(stream) {
+                    AndroidView(
+                        factory = { ctx -> SharedVideoView(ctx, stream) { playingVideo = it } },
+                        modifier = Modifier.fillMaxSize(),
+                        onReset = null,
+                        onRelease = { view -> view.dispose() },
+                    )
+                }
+            }
+            if (!directVisible && !playingVideo) {
                 PipLiveFrameSurface(
                     frames = frames,
                     mustClearFrame = mustClearFrame,
@@ -2988,7 +3008,9 @@ internal suspend fun PointerInputScope.runUniversalLiveMultiTouch(
             }
 
             val nowMs = SystemClock.uptimeMillis()
-            if (topologyChanged || (trackedSlots.isNotEmpty() && (nowMs - lastSentMs) >= 8L)) {
+            // An 8 ms gate discards every other 144 Hz sample (6–7 ms).
+            // Only coalesce pending MOVEs when the display worker is busy.
+            if (topologyChanged || trackedSlots.isNotEmpty()) {
                 dispatchFrame(newlyDownKeys, releaseCount, nowMs)
             }
         }

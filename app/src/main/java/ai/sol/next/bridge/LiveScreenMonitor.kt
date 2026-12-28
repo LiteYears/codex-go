@@ -11,10 +11,45 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 import android.os.SystemClock
 import android.util.Log
-import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
 
 internal data class LiveReactionText(val zh: String, val en: String = zh)
+
+/** Wait on both signals even on text-only routes. A frame alone may justify
+ * checking the labels, never sending pixels or bypassing screen validation. */
+internal class LiveScreenWake(
+    private val images: Boolean,
+    private val clock: () -> Long,
+    private val epoch: () -> Long,
+    private val uiEvent: () -> Long,
+    private val await: suspend (Long, Long, Long, Boolean) -> Boolean,
+) {
+    enum class Trigger { IDLE, CHECK_LABELS, READ }
+    private var checkedEpoch = 0L
+    private var nextProbe = 0L
+
+    suspend fun next(lastCapture: Long, cursor: Long): Trigger {
+        val seen = maxOf(lastCapture, checkedEpoch)
+        // No polling of the screen while idle. The timeout just rechecks liveness.
+        if (!await(seen, cursor, 800L, false)) return Trigger.IDLE
+        if (images || uiEvent() > cursor) return Trigger.READ
+
+        // Bound accessibility tree work on a fast animation. A real UI event
+        // always preempts this wait. Sample the latest epoch BEFORE the probe
+        // so an update arriving during the read is still visible next time.
+        val remaining = nextProbe - clock()
+        if (remaining > 0 && await(seen, cursor, remaining, true)) return Trigger.READ
+        val latest = epoch()
+        if (uiEvent() > cursor || latest <= seen) return Trigger.READ
+        checkedEpoch = latest
+        nextProbe = clock() + LABEL_PROBE_MS
+        return Trigger.CHECK_LABELS
+    }
+
+    companion object {
+        internal const val LABEL_PROBE_MS = 96L
+    }
+}
 
 /** No polling tools, input handles or backlog of old frames. */
 internal class LiveScreenMonitor(
@@ -47,7 +82,7 @@ internal class LiveScreenMonitor(
         suspend fun capture(images: Boolean) = session.screenReadMutex.withLock {
             pool.readSharedUpdate(session.slot, images, current, mirror = session.mirror)
         }
-        // A moving surface often publishes 60 frames/s without changing any labels.
+        // A moving surface can publish many frames without changing any labels.
         // This fallback may skip an expensive read, but cannot authorize or supply data
         // to the model. Every dispatch still uses the fully checked capture below.
         suspend fun sameLabels(nodes: String) = session.screenReadMutex.withLock {
@@ -69,20 +104,23 @@ internal class LiveScreenMonitor(
             visible == labels(nodes).toList()
         }
         var previous = capture(session.liveImages) ?: return paused
+        val wake = LiveScreenWake(session.liveImages, SystemClock::uptimeMillis, { feed.frameEpoch },
+            { feed.lastUiUptimeMs }, feed::awaitUpdate)
         session.trail.screen(labels(previous.nodes).toList())
         var sent = session.trail.lastSequence
         trace("ready image=" + session.liveImages + " at_ms=" + clock())
         while (canSend(sent, session.continuous)) {
             if (!current()) return routeChanged
-            // The timeout is an idle liveness check. A publication wakes us immediately.
-            val changed = feed.awaitUpdate(previous.frameEpoch, cursor, 800L, uiOnly = !session.liveImages)
+            val trigger = wake.next(previous.frameEpoch, cursor)
             if (!current()) return routeChanged
-            if (!changed && (session.liveImages || feed.frameEpoch <= previous.frameEpoch)) continue
+            if (trigger == LiveScreenWake.Trigger.IDLE) continue
             if (session.callMutex.isLocked) {
-                delay(20)
-                continue
+                // Tool calls hold the read lock through input/verification. Join
+                // that queue instead of polling or losing the last frame.
+                session.screenReadMutex.withLock { }
+                if (!current()) return routeChanged
             }
-            if (!changed && sameLabels(previous.nodes)) continue
+            if (trigger == LiveScreenWake.Trigger.CHECK_LABELS && sameLabels(previous.nodes)) continue
             if (!eligible()) return routeChanged
             val event = feed.lastUiUptimeMs
             val triggered = (if (event > cursor) event else feed.lastPublicationMs)
