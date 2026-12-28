@@ -595,6 +595,76 @@ class ManagedResponsesStreamTest {
         assertFailed(chat(call(0, "a1", "inspect", "{}") + chunk("{}", "tool_calls") + done.trimEnd()))
     }
 
+    @Test fun aiStudioKeepsSeparateThinkingUsageWithoutWeakeningOtherRoutesOrAcceptingMissingFinish() {
+        val route = ToolReasoningCache().Route("owner", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-pro")
+        val prefix = chunk("""{"content":"answer"}""")
+        val end = chunk("{}", "stop")
+        val counts = """data: {"choices":[],"usage":{"prompt_tokens":758,"completion_tokens":102,"total_tokens":1725}}""" + "\n\n"
+        val leading = """data: {"choices":[],"usage":{"prompt_tokens":758}}""" + "\n\n"
+        val response = events(chat(leading + prefix + end + counts + done, route)).last()
+        assertEquals("response.completed", response.type())
+        val tokens = response.getValue("response").jsonObject.getValue("usage").jsonObject
+        assertEquals(JsonPrimitive(967), tokens["output_tokens"])
+        assertEquals(JsonPrimitive(1725), tokens["total_tokens"])
+        assertFalse("output_tokens_details" in tokens)
+        val split = counts.replace("\"total_tokens\"", "\"completion_tokens_details\":{\"reasoning_tokens\":865},\"total_tokens\"")
+        val detailed = events(chat(prefix + end + split, route)).last().getValue("response").jsonObject.getValue("usage").jsonObject
+        assertEquals(JsonPrimitive(967), detailed["output_tokens"])
+        assertEquals(JsonPrimitive(865), detailed.getValue("output_tokens_details").jsonObject["reasoning_tokens"])
+        assertFailed(chat(prefix + counts + done, route))
+        assertFailed(chat(prefix + end + counts.replace("1725", "859") + done, route))
+        assertFailed(chat(prefix + end + counts + done))
+        assertFailed(forward(prefix + end + counts + done))
+    }
+
+    @Test fun aiStudioLowercaseStopAfterToolsStillNeedsDoneAndAValidatedBatch() {
+        val route = ToolReasoningCache().Route("owner", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3-flash-preview")
+        val tool = chunk("""{"role":"assistant","tool_calls":[{"extra_content":{"google":{"thought_signature":"private-sig"}},"function":{"arguments":"{}","name":"inspect"},"id":"call_1","type":"function"}]}""")
+        val stop = chunk("""{"role":"assistant"}""", "stop")
+        assertFailed(chat(tool + stop, route))
+        assertFailed(chat(tool + stop + done))
+        assertFailed(chat(tool + call(1, "call_2", "unknown", "{}") + stop + done, route))
+        assertNull(route.geminiSignature("call_1"))
+        val result = chat(tool + stop + done, route)
+        assertEquals("response.completed", events(result).last().type())
+        assertEquals(1, events(result).count { it.type() == "response.function_call_arguments.done" })
+        assertFalse("private" in result)
+        assertEquals("private-sig", route.geminiSignature("call_1"))
+    }
+
+    @Test fun aiStudioStreamsSignaturesOnlyToTheirCallsAfterValidToolCompletion() {
+        val route = ToolReasoningCache().Route("owner", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3-flash-preview")
+        val first = call(0, "a1", "inspect", "{")
+        val second = call(1, "a2", "inspect", "{}")
+        val signed = chunk("""{"tool_calls":[{"index":0,"extra_content":{"google":{"thought_signature":"private-sig"}}}]}""")
+        val tail = call(0, null, null, "}") + chunk("{}", "tool_calls")
+        assertFailed(chat(first + signed + second + tail, route))
+        assertNull(route.geminiSignature("a1"))
+        assertFailed(chat(first + signed + signed.replace("private-sig", "other") + tail + done, route))
+        assertNull(route.geminiSignature("a1"))
+        val result = chat(first + second + signed + tail + done, route)
+        assertEquals("response.completed", events(result).last().type())
+        assertFalse("private" in result)
+        assertEquals("private-sig", route.geminiSignature("a1"))
+        assertNull(route.geminiSignature("a2"))
+    }
+
+    @Test fun geminiRelayStopOnlyCompletesTextAndNeverReleasesAnInvalidToolBatch() {
+        fun relay(input: String): String {
+            val out = ByteArrayOutputStream()
+            ManagedResponsesStream.forwardChat(Buffer().writeUtf8(input), out, "gemini-2.5",
+                chatRequest, ManagedResponsesStream.Delivery())
+            return out.toString("UTF-8")
+        }
+        val partial = chunk("""{"content":"hello"}""", "FINISH_REASON_UNSPECIFIED")
+        val stop = chunk("{}", "STOP")
+        assertTrue("response.completed" in relay(partial + stop + done))
+        assertFailed(relay(partial + done))
+        assertFailed(relay(partial + chunk("{}", "MAX_TOKENS") + done))
+        assertFailed(relay(call(0, "call_a", "inspect", "{}") + stop + done))
+        assertFailed(forward(role + stop + usage))
+    }
+
     @Test fun repeatedEquivalentUsageDoesNotDoubleBillAndConflictsStayFatal() {
         val text = chunk("""{"content":"answer"}""", "stop")
         val trailer = usage.removeSuffix(done)

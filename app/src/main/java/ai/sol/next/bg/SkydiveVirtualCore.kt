@@ -65,7 +65,19 @@ class SkydiveVirtualCore(
         val ok: Boolean,
         val text: String,
         val imageBase64Jpeg: String? = null,
-    )
+        // Local provenance only. Never infer a display from screen text.
+        val sourceSlot: String? = null,
+        val sourceDisplay: Int? = null,
+        val sourceEpoch: Long? = null,
+        val sourcePackage: String? = null,
+        // A tap may start delayed work without producing an immediate visual change.
+        // Only a previously authorized observer can resume. Keep the tap unverified.
+        val delayedTap: Boolean = false,
+    ) {
+        internal fun canFollowScreen(resuming: Boolean): Boolean =
+            sourceSlot != null && sourceDisplay != null && sourceEpoch != null && !sourcePackage.isNullOrBlank() &&
+                (ok || (resuming && delayedTap))
+    }
 
     internal data class UiItem(
         val id: Int,
@@ -245,7 +257,11 @@ class SkydiveVirtualCore(
             result.copy(text = result.text + "\n" + report, imageBase64Jpeg = image)
         }
         if (app.vscreenPool.chatFeed(slotId, vd) !== feed || !feed.valid(ticket, SystemClock.uptimeMillis())) return expiredScreen()
-        return reply
+        val target = app.vscreenPool.snapshot.value.slots.singleOrNull {
+            it.id == slotId && it.displayId == vd.displayId && it.previewEpoch > 0 && it.appPkg.isNotBlank()
+        } ?: return reply
+        return reply.copy(sourceSlot = slotId, sourceDisplay = vd.displayId,
+            sourceEpoch = target.previewEpoch, sourcePackage = target.appPkg)
     }
 
     suspend fun execute(
@@ -719,6 +735,7 @@ class SkydiveVirtualCore(
                 val outcome = performVerifiedTap(vd, nx, ny, isLong, if (isDouble) 2 else 1, tapLabel,
                     longPressMs = durMs, confirmed = sensitiveDecision?.requiresConfirmation == true, canAct = ::canAct)
                 restoreDisplay0FocusAfterSkydiveOp(displayId)
+                val dispatched = !outcome.changed && outcome.mode == "tap_dispatched"
                 val statusTag = if (outcome.changed) "CHANGED" else "no_ui_change"
                 app.vscreenPool.updateSkydiveSlotProgress(slotId, "已$actionZh $tapLabel ($statusTag)", status = "idle")
                 val verb = when {
@@ -728,13 +745,15 @@ class SkydiveVirtualCore(
                 }
                 buildActionReply(
                     vd = vd,
-                    header = "$verb $tapLabel @($nx,$ny) via ${outcome.mode} -> $statusTag (${outcome.elapsedMs}ms, diff=${outcome.diffCells})",
+                    header = (if (dispatched) "Tap accepted by Android. Effect pending, observe without tapping again. " else "") +
+                        "$verb $tapLabel @($nx,$ny) via ${outcome.mode} -> $statusTag (${outcome.elapsedMs}ms, diff=${outcome.diffCells})",
                     changed = outcome.changed,
                     attachPostScreen = attachPostScreen,
                     forceVisualOnNoChange = !outcome.changed,
                     allowImage = allowImage,
                     beforeGrid = tapBeforeGrid,
                     expectSpec = expectSpec,
+                    delayedTap = dispatched,
                 )
             }
 
@@ -1202,6 +1221,7 @@ class SkydiveVirtualCore(
         secondary: () -> Boolean,
         fallback: suspend () -> Boolean,
         names: List<String>,
+        tap: Boolean = false,
     ): SkydiveActionOutcome {
         val displayId = vd.displayId
         val window = quickWindowSig(displayId)
@@ -1251,6 +1271,10 @@ class SkydiveVirtualCore(
                 if (!accepted) return SkydiveActionOutcome(false, "stale_screen")
                 return SkydiveActionOutcome(true, names[tier], SystemClock.uptimeMillis() - start, cells)
             }
+            // A dispatched tap may arm a timer or start a request. A quiet screen
+            // is not a reason to issue the same input through another backend.
+            if (tap && accepted) return SkydiveActionOutcome(
+                false, "tap_dispatched", SystemClock.uptimeMillis() - start, cells)
             if (!allowReplay) break
         }
         return SkydiveActionOutcome(false, "no_ui_change", SystemClock.uptimeMillis() - start, cells)
@@ -1325,6 +1349,7 @@ class SkydiveVirtualCore(
                 command != null && series { runCatching { app.bgHelper.runShellCommand(command)?.first == 0 }.getOrDefault(false) }
             },
             names = listOf("precision", "a11y_leaf", "shell_tap"),
+            tap = true,
         )
     }
 
@@ -1564,6 +1589,7 @@ class SkydiveVirtualCore(
         allowImage: Boolean = true,
         beforeGrid: ByteArray? = null,
         expectSpec: NocaStepExpectation.Spec? = null,
+        delayedTap: Boolean = false,
     ): ToolResult {
         var read: ScreenRead? = null
         var expectSuffix = ""
@@ -1608,6 +1634,9 @@ class SkydiveVirtualCore(
                 append(finalRead.formattedTree)
             },
             imageBase64Jpeg = img,
+            // An unmet visual expectation keeps ok=false. It does not invalidate
+            // the independent same-screen read grant for delayed effects.
+            delayedTap = delayedTap && attachPostScreen,
         )
     }
 

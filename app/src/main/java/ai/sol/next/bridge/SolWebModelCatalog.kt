@@ -138,7 +138,7 @@ internal object SolWebModelCatalog {
     internal fun isGeminiThinkingModel(model: String): Boolean {
         val bare = SolAnyModelMasterEngine.normalizeBareModelId(model)
         return bare.startsWith("gemini-2.5") ||
-            bare.startsWith("gemini-3") ||
+            AiStudioInference.levelModel(bare) ||
             bare.startsWith("gemini-2.0-flash-thinking")
     }
 

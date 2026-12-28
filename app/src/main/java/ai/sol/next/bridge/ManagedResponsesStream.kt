@@ -27,7 +27,7 @@ import okio.ByteString.Companion.encodeUtf8
 internal object ManagedResponsesStream {
     // A token may come with several hundred bytes of routing / SSE envelope. A
     // long reasoning turn can exceed 8 MiB on the wire with little actual text.
-    private const val MAX_WIRE_BYTES = 64L * 1024 * 1024
+    internal const val MAX_WIRE_BYTES = 64L * 1024 * 1024
     private const val MAX_CONTENT_CHARS = 8 * 1024 * 1024
     private const val PROGRESS_NANOS = 15_000_000_000L
     private const val MAX_EVENT = 2L * 1024 * 1024
@@ -101,6 +101,8 @@ internal object ManagedResponsesStream {
             startTool = turn::nativeToolStart,
             toolArgs = turn::nativeToolArguments,
             drainText = turn::drainBufferedText,
+            progressSink = turn::progressIfIdle,
+            truncatedSink = turn::truncated,
             finishSink = turn::nativeFinish,
             callCount = turn::nativeCallCount,
             isTerminal = { turn.terminal },
@@ -110,9 +112,9 @@ internal object ManagedResponsesStream {
             check(turn.terminal)
         } catch (io: IOException) {
             if (!turn.committed) {
-                throw if (io is StreamFormatException) StreamFormatException(FAILURE) else IOException(FAILURE)
+                throw sanitized(io)
             }
-            turn.fail()
+            turn.fail(io)
         } catch (_: Exception) {
             if (!turn.committed) throw StreamFormatException(FAILURE)
             turn.fail()
@@ -121,17 +123,21 @@ internal object ManagedResponsesStream {
 
     internal class NativeTurn internal constructor(
         private val textSink: (String) -> Unit,
-        private val startTool: (String, String) -> Int,
+        private val startTool: (String, String, String?) -> Int,
         private val toolArgs: (Int, String) -> Unit,
         private val drainText: () -> Unit,
+        private val progressSink: () -> Unit,
+        private val truncatedSink: () -> Nothing,
         private val finishSink: (Long?, Long?, Int?, Int?) -> Unit,
         private val callCount: () -> Int,
         private val isTerminal: () -> Boolean,
     ) {
         fun text(fragment: String) = textSink(fragment)
-        fun toolStart(id: String, name: String) = startTool(id, name)
+        fun toolStart(id: String, name: String, signature: String? = null) = startTool(id, name, signature)
         fun toolArguments(index: Int, fragment: String) = toolArgs(index, fragment)
         fun drainBufferedText() = drainText()
+        fun progressIfIdle() = progressSink()
+        fun truncated(): Nothing = truncatedSink()
         fun finish(input: Long?, output: Long?, cached: Int?, reasoning: Int?) =
             finishSink(input, output, cached, reasoning)
         val toolCount get() = callCount()
@@ -152,15 +158,41 @@ internal object ManagedResponsesStream {
         return false
     }
 
+    /** Scan the bytes that are already buffered before asking Okio for more.
+     * A CR terminates the line immediately. Consume an optional LF on the next
+     * iteration, so a CR-only sender never blocks on lookahead for a new frame. */
+    internal fun lineLength(source: BufferedSource, limit: Long): Long {
+        var start = 0L
+        while (true) {
+            val size = source.buffer.size
+            if (size > start) {
+                val end = source.buffer.indexOfElement(lineEndings, start)
+                if (end >= 0) {
+                    check(end < limit)
+                    return end
+                }
+                check(size < limit)
+                start = size
+            }
+            if (!source.request(start + 1)) return -1L
+        }
+    }
+
+    private fun sanitized(io: IOException): IOException = when (io) {
+        is java.net.SocketTimeoutException -> java.net.SocketTimeoutException(FAILURE)
+        is StreamFormatException -> StreamFormatException(FAILURE)
+        else -> IOException(FAILURE)
+    }
+
     private fun transfer(source: BufferedSource, stream: Turn) {
         try {
             stream.read(source)
         } catch (io: IOException) {
             // Preserve genuine transport IO failures separately from protocol/schema errors, without leaking raw causes.
             if (!stream.committed) {
-                throw if (io is StreamFormatException) StreamFormatException(FAILURE) else IOException(FAILURE)
+                throw sanitized(io)
             }
-            stream.fail()
+            stream.fail(io)
         } catch (_: Exception) {
             // Never reflect JSON parser exceptions, input snippets or upstream error messages.
             if (!stream.committed) throw StreamFormatException(FAILURE)
@@ -206,12 +238,17 @@ internal object ManagedResponsesStream {
         else -> value as? JsonObject ?: error("object")
     }
 
-    private fun usage(raw: JsonObject, managed: Boolean): JsonObject {
+    private fun usage(raw: JsonObject, managed: Boolean, studio: Boolean): JsonObject {
         val input = checkNotNull(raw.count("prompt_tokens"))
-        val output = checkNotNull(raw.count("completion_tokens"))
-        if (managed) check(input > 0 && output > 0)
-        check(input <= Int.MAX_VALUE - output)
-        raw.count("total_tokens")?.let { check(it == input + output) }
+        val reported = checkNotNull(raw.count("completion_tokens"))
+        if (managed) check(input > 0 && reported > 0)
+        check(input <= Int.MAX_VALUE - reported)
+        val total = raw.count("total_tokens") ?: (input + reported)
+        // AI Studio can include thinking in the total but only visible tokens
+        // in completion_tokens. Keep the provider total without double-counting
+        // reasoning or guessing how the unitemized tokens were spent.
+        check(total == input + reported || studio && total > input + reported)
+        val output = total - input
         val hit = raw.optionalObject("prompt_tokens_details")?.count("cached_tokens")
         val alternate = raw.count("prompt_cache_hit_tokens")
         check(hit == null || alternate == null || hit == alternate)
@@ -231,6 +268,7 @@ internal object ManagedResponsesStream {
     private class Call(val callId: String) {
         val name = StringBuilder()
         val arguments = StringBuilder()
+        var geminiSignature: String? = null
         val itemId = id("fc_")
     }
 
@@ -261,6 +299,7 @@ internal object ManagedResponsesStream {
         private val calls = mutableListOf<Call>()
         private var upstreamId: String? = null
         private var upstreamModel: String? = null
+        private val studio = !managed && replay?.googleStudio == true
         private var finish: String? = null
         private var failureCode = "stream_interrupted"
         private var failureMessage = FAILURE
@@ -341,12 +380,12 @@ internal object ManagedResponsesStream {
             writeText(fragment)
         }
 
-        fun nativeToolStart(callId: String, name: String): Int {
+        fun nativeToolStart(callId: String, name: String, signature: String?): Int {
             check(!terminal && calls.size < MAX_CALLS && identifier.matches(name))
             check((if (managed) identifier else byokCallIdPattern).matches(callId))
             check(calls.none { it.callId == callId })
             begin()
-            calls.add(Call(callId).also { it.name.append(name) })
+            calls.add(Call(callId).also { it.name.append(name); it.geminiSignature = signature })
             return calls.lastIndex
         }
 
@@ -394,7 +433,7 @@ internal object ManagedResponsesStream {
 
         // Run on the reader only. No timer can write past cancellation, compete
         // with a tool batch or manufacture progress on a dead upstream socket.
-        private fun progressIfIdle() {
+        fun progressIfIdle() {
             if (delivery.nowNanos() - lastFlush < PROGRESS_NANOS) return
             if (!committed) {
                 begin()
@@ -430,9 +469,20 @@ internal object ManagedResponsesStream {
             flush()
         }
 
-        fun fail() {
+        fun truncated(): Nothing = interrupted(
+            "output_limit", "模型达到输出上限，回复尚未完成。请核对当前进度后分段继续。"
+        )
+
+        fun fail(io: IOException? = null) {
             if (terminal) return
             terminal = true
+            if (io is java.net.SocketTimeoutException) {
+                failureCode = "upstream_timeout"
+                failureMessage = "等待模型继续返回内容超时。已保留收到的文字，请核对任务进度。未自动重发。"
+            } else if (io != null && io !is StreamFormatException) {
+                failureCode = "upstream_disconnected"
+                failureMessage = "模型连接在结束标记前中断。请核对任务进度，未自动重发。"
+            }
             try {
                 flushPendingText(false)
                 emit("response.failed") {
@@ -448,26 +498,6 @@ internal object ManagedResponsesStream {
                 flush()
             } catch (_: Exception) {
                 // A disconnected CLI cannot receive a second envelope. Never retry this turn.
-            }
-        }
-
-        /** Scan the bytes that are already buffered before asking Okio for more.
-         * A CR terminates the line immediately. Consume an optional LF on the next
-         * iteration, so a CR-only sender never blocks on lookahead for a new frame. */
-        private fun lineLength(source: BufferedSource, limit: Long): Long {
-            var start = 0L
-            while (true) {
-                val size = source.buffer.size
-                if (size > start) {
-                    val end = source.buffer.indexOfElement(lineEndings, start)
-                    if (end >= 0) {
-                        check(end < limit)
-                        return end
-                    }
-                    check(size < limit)
-                    start = size
-                }
-                if (!source.request(start + 1)) return -1L
             }
         }
 
@@ -599,7 +629,7 @@ internal object ManagedResponsesStream {
             }
             if (choices.isEmpty()) {
                 // Azure / OneAPI / NewAPI / OpenRouter frequently emit leading empty-choices metadata frames.
-                if (!managed && finish == null && counts == null) return
+                if (!managed && finish == null && (counts == null || studio)) return
                 check(finish != null)
                 // Some Chat endpoints still send the empty usage trailer even
                 // when token accounting was not requested or is unavailable.
@@ -647,13 +677,24 @@ internal object ManagedResponsesStream {
                 for (part in parts) appendCall(part as JsonObject)
             }
             finish = choice.string("finish_reason")?.takeIf { managed || it.isNotEmpty() }
+            // Some Gemini Chat relays pass through the native enum spelling.
+            // An uppercase STOP is text-only here.
+            if (!managed && model.contains("gemini", ignoreCase = true)) {
+                when (finish) {
+                    "FINISH_REASON_UNSPECIFIED" -> finish = null
+                    "STOP" -> if (calls.isEmpty()) finish = "stop"
+                    "MAX_TOKENS" -> truncated()
+                }
+            }
             when (finish) {
                 "length" -> interrupted("output_limit", "已达到本次输出上限。请核对已写入的内容，再分段继续。")
                 "content_filter" -> interrupted("content_filtered", "模型服务已停止输出。请调整请求后继续。")
             }
             val validFinish = when {
                 finish == null -> true
-                calls.isNotEmpty() -> finish == "tool_calls"
+                // AI Studio's Chat SSE can terminate a tool delta with lower-case
+                // stop. Still require [DONE] and validate the entire batch.
+                calls.isNotEmpty() -> finish == "tool_calls" || studio && finish == "stop"
                 managed -> finish == "stop"
                 else -> finish in setOf("stop", "end_turn", "stop_sequence")
             }
@@ -675,7 +716,7 @@ internal object ManagedResponsesStream {
         private fun acceptUsage(counts: JsonObject) {
             // Some providers send the same final counts both on the stop
             // chunk and in an empty choices trailer. Never sum or overwrite.
-            val finalUsage = usage(counts, managed)
+            val finalUsage = usage(counts, managed, studio)
             check(tokens == null || tokens == finalUsage)
             tokens = finalUsage
         }
@@ -704,6 +745,14 @@ internal object ManagedResponsesStream {
                 check(callId == null || !managed && calls[index].callId == callId)
             }
             val call = calls[index]
+            if (studio) {
+                val google = part.optionalObject("extra_content")?.optionalObject("google")
+                google?.string("thought_signature")?.takeIf { it.isNotBlank() }?.let { sig ->
+                    check(call.geminiSignature == null || call.geminiSignature == sig)
+                    if (call.geminiSignature == null) reserve(sig.length)
+                    call.geminiSignature = sig
+                }
+            }
             val fn = if (managed) part["function"] as JsonObject else part.optionalObject("function") ?: return
             fn.string("name")?.let { call.name.append(it) }
             fn.string("arguments")?.let {
@@ -804,6 +853,9 @@ internal object ManagedResponsesStream {
             if (replay != null && tools.isNotEmpty()) {
                 delivery.checkWriting()
                 replay.remember(calls.map { it.callId }, reasoning?.let { JsonPrimitive(it.toString()) })
+                if (studio || calls.any { it.geminiSignature != null }) {
+                    for (call in calls) replay.rememberGeminiSignature(call.callId, call.geminiSignature)
+                }
             }
             val items = mutableListOf<JsonObject>()
             fun done(item: JsonObject) {

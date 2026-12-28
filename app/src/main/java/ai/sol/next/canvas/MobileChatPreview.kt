@@ -13,6 +13,7 @@ import ai.sol.next.bg.SolDualDisplayDriver.PreviewSource
 import ai.sol.next.bg.SolMultiVirtualScreenPool.PoolSnapshot
 import ai.sol.next.bg.SolMultiVirtualScreenPool.SlotView
 import ai.sol.next.bg.canStopTask
+import ai.sol.next.bg.idleForNewTask
 import ai.sol.next.bg.matchesTarget
 import ai.sol.next.canvas.orbit.OrbitPalette
 import ai.sol.next.canvas.orbit.overviewStatus
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import ai.sol.next.bridge.MobileComputerUseShare
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -379,12 +381,16 @@ internal class ChatPip(
     val expand: (Boolean) -> Unit,
     val hide: (Boolean) -> Unit,
     val next: (() -> Unit)?,
+    val share: (() -> Unit)?,
+    val sharing: Boolean,
+    val shareDetail: String = "",
 )
 
 /** Sibling of the inset WebView. The original overlay accounts for the bars and IME once. */
 @Composable
 internal fun MobileChatPreview(
     app: SolNextApp, screens: List<MobileScreen>, preferred: String?, space: ComposerSpace, visible: Boolean,
+    shareOwner: String?, chatPath: String,
     revealEvent: Pair<Long, String>? = null,
 ) {
     var pinned by rememberSaveable { mutableStateOf<String?>(null) }
@@ -397,6 +403,7 @@ internal fun MobileChatPreview(
         pinned = resolved.second.key
         hidden = false
     }
+    val foreground by app.session.appInForeground.collectAsState()
     val target = chooseChatScreen(screens, pinned, preferred) ?: return
     LaunchedEffect(target.key) {
         if (pinned != null && pinned != target.key) {
@@ -405,8 +412,27 @@ internal fun MobileChatPreview(
             hidden = false
         }
     }
-    val foreground by app.session.appInForeground.collectAsState()
-    if (!visible || !foreground || !space.available) return
+    if (!visible || !foreground) return
+    val sharedState by app.computerUseShare.state.collectAsState()
+    val thread = mobileShareThread(chatPath)
+    val active = sharedState?.takeIf {
+        shareOwner != null && it.belongsTo(shareOwner, thread) &&
+            it.slot.id == target.slotId && it.slot.displayId == target.displayId
+    }
+    // Sending a message replaces the WebView editor. Its bounds can be absent
+    // for a few frames while the same chat, display and consent remain live.
+    // Keep revocation tied to the actual session, independent of that layout.
+    DisposableEffect(app, active) {
+        onDispose { if (active != null) app.computerUseShare.stop(active) }
+    }
+    if (!space.available && active == null) return
+    val rate = active?.feed?.fps?.collectAsState()?.value ?: 0
+    val engine = active?.engine?.collectAsState()?.value.orEmpty()
+    val mode = if (active?.liveReactions == true) solTr("已共享至 CLI", "Shared with CLI") else engine
+    val detail = listOfNotNull(mode.takeIf { it.isNotBlank() }, if (rate > 0) "$rate fps" else null).joinToString(" · ")
+    val startChatHint = solTr("请先在此聊天发送一条消息，再共享虚拟屏。", "Send a message in this chat before sharing the virtual screen.")
+    val idleHint = solTr("请选用已打开应用的空闲虚拟屏，并先结束接管。", "Choose an idle virtual screen with an open app and end manual control first.")
+    val failedHint = solTr("未能共享。请检查无障碍、虚拟屏助手及当前应用是否允许共享。", "Could not share. Check Accessibility, the screen helper and whether this app allows sharing.")
     var picker by remember(target.key) { mutableStateOf(false) }
     val slot = if (target.slotId == null) null else {
         val changes = remember(app, target.key) {
@@ -419,25 +445,54 @@ internal fun MobileChatPreview(
             changes.collectAsState(initial = initial)
         }
     }
+    // Being visible only nominates a target. No capture or request starts until
+    // the CLI chooses its first screen read for this exact foreground thread.
+    val shown = slot?.value
+    if (!hidden && thread != null && shareOwner != null && shown != null &&
+        shown.displayId > 0 && shown.contentReady && !shown.isSecureProtected) {
+        DisposableEffect(app, shareOwner, thread, shown.id, shown.displayId, shown.previewEpoch, shown.appPkg) {
+            val binding = app.computerUseShare.mountPreview(MobileComputerUseShare.Preview(
+                shareOwner, thread, shown.id, shown.displayId, shown.previewEpoch, shown.appPkg))
+            onDispose { binding.close() }
+        }
+    }
     val position = screens.indexOf(target)
     fun select(next: MobileScreen) {
         picker = false
         if (next.slotId != null && next.chatSlot(app.vscreenPool.snapshot.value) == null) return
+        if (next.key != target.key && active != null) app.computerUseShare.stop(active)
         pinned = next.key
         hidden = false
     }
     // Geometry is measured below, independently of task identity and input callbacks.
-    val controls = remember(app, target, slot, expanded, hidden, screens) {
+    val controls = remember(app, target, slot, expanded, hidden, screens, shareOwner, active, thread, startChatHint, idleHint, failedHint, detail) {
         ChatPip(target.displayId, slot, expanded, hidden,
             expand = {
                 expanded = it
                 if (it) { pinned = target.key; hidden = false }
             },
-            hide = { hidden = it; expanded = false },
+            hide = {
+                if (it && active != null) app.computerUseShare.stop(active)
+                hidden = it
+                expanded = false
+            },
             next = if (screens.size < 2) null else ({
                 if (screens.size == 2) select(screens[(position + 1) % screens.size])
                 else picker = true
             }),
+            share = if (target.slotId == null || shareOwner == null) null else ({
+                val current = target.chatSlot(app.vscreenPool.snapshot.value)
+                when {
+                    active != null -> { app.computerUseShare.stop(active) }
+                    thread == null -> Toast.makeText(app, startChatHint, Toast.LENGTH_LONG).show()
+                    current == null || !current.idleForNewTask() || !current.contentReady || current.appPkg.isBlank() ->
+                        Toast.makeText(app, idleHint, Toast.LENGTH_LONG).show()
+                    else -> if (!app.computerUseShare.startPreferred(shareOwner, thread, current))
+                        Toast.makeText(app, failedHint, Toast.LENGTH_LONG).show()
+                }
+            }),
+            sharing = active != null,
+            shareDetail = detail,
         )
     }
     // Keep the selected screen across transient menus without leaving a
@@ -449,7 +504,22 @@ internal fun MobileChatPreview(
         val height = (constraints.maxHeight - system.getTop(density) - system.getBottom(density)).coerceAtLeast(0)
         val top = height * space.top
         val bottom = height * (1f - space.bottom)
-        if (height - top - bottom < with(density) { 94.dp.toPx() }) return@BoxWithConstraints
+        if (!space.available || height - top - bottom < with(density) { 94.dp.toPx() }) {
+            if (active != null) {
+                // Do not leave an invisible grant behind a persistent modal.
+                // A new layout cancels this timer, explicit hide/navigation never waits.
+                LaunchedEffect(active) {
+                    kotlinx.coroutines.delay(1_000L)
+                    app.computerUseShare.stop(active)
+                }
+                androidx.compose.material3.Button(
+                    onClick = { app.computerUseShare.stop(active) },
+                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding()
+                        .padding(8.dp).testTag("sol-chat-transient-stop"),
+                ) { Text(solTr("停止共享", "Stop sharing")) }
+            }
+            return@BoxWithConstraints
+        }
         key(target.key) {
             VirtualPhoneOverlayContent(app, top, bottom, chat = controls)
         }
@@ -458,6 +528,10 @@ internal fun MobileChatPreview(
         }
     }
 }
+
+/** Trust only a named chat reported by the private PhonePort, never the first tool caller. */
+internal fun mobileShareThread(chatPath: String): String? =
+    mobileChatPath(chatPath).substringAfter("/thread/", "").takeIf { it.length in 1..128 }
 
 /** Choose a destination without mounting every preview on the chat screen. */
 @Composable

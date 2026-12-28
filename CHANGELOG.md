@@ -1,3 +1,15 @@
+## v0.3.9 (Build 1110) — 2026-12-28
+
+[Android ARM64 发布页与校验 / Release](https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.9-build.1110)
+
+- 【新增】AI 模型配置助手，支持模型体检和一键恢复上一个模型。
+- 【优化】接入 Google AI Studio 和第三方服务更方便，长任务更稳定。
+- 【修复】解决部分模型配置失败、对话意外中断的问题。
+
+- [Added] An AI setup assistant with model checks and one-tap restore.
+- [Improved] Easier setup for Google AI Studio and other providers, and more reliable long tasks.
+- [Fixed] Some model setup failures and unexpected chat interruptions.
+
 ## v0.3.8 (Build 1109) — 2026-12-27
 
 [Android ARM64 发布页与校验 / Release](https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.8-build.1109)

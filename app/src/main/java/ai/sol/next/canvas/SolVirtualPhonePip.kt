@@ -10,6 +10,7 @@ import ai.sol.next.bg.SolDualDisplayDriver
 import ai.sol.next.bg.SolMultiVirtualScreenPool.PipPreview
 import ai.sol.next.bg.matchesTarget
 import ai.sol.next.bg.SolVirtualDisplay
+import ai.sol.next.i18n.solTr
 import ai.sol.next.core.brain.SolDualMindTelemetry
 import ai.sol.next.ui.theme.SolButton
 import ai.sol.next.ui.theme.SolButtonKind
@@ -642,7 +643,7 @@ internal fun VirtualPhoneOverlayContent(
                     colors = c,
                     previewSource = source,
                     pointerDisplayId = when {
-                        frameStatus != null -> null
+                        frameStatus != null || chat?.sharing == true -> null
                         !active || hidden || isReadOnlyMirror -> null
                         slot != null -> slot.displayId.takeIf { !isSecureProtected && slot.contentReady }
                         source != null -> source.displayId.takeIf {
@@ -662,14 +663,17 @@ internal fun VirtualPhoneOverlayContent(
                         else "${slot.frameWidth} × ${slot.frameHeight}" },
                     slotNumber = slot?.index,
                     onNextScreen = chat?.next,
+                    onShare = chat?.share,
+                    sharing = chat?.sharing == true,
+                    shareDetail = chat?.shareDetail.orEmpty(),
                     expanded = expanded,
                     imeOpen = imeOpen,
                     isTaskRunning = isTaskRunning,
                     isHumanTakeover = isHumanTakeover,
                     isConcurrent = isConcurrent,
                     needsAttention = needsAttention,
-                    isTouchInteractive = isTouchInteractive && frameStatus == null,
-                    canMoveToMain = canMoveToMain,
+                    isTouchInteractive = isTouchInteractive && frameStatus == null && chat?.sharing != true,
+                    canMoveToMain = canMoveToMain && chat?.sharing != true,
                     hasShellVd = hasShellVd,
                     isReadOnlyMirror = isReadOnlyMirror,
                     isSecureProtected = isSecureProtected,
@@ -912,6 +916,9 @@ private fun FloatingVirtualPhonePip(
     specProvider: () -> String,
     slotNumber: Int?,
     onNextScreen: (() -> Unit)?,
+    onShare: (() -> Unit)?,
+    sharing: Boolean,
+    shareDetail: String,
     expanded: Boolean,
     imeOpen: Boolean,
     isTaskRunning: Boolean,
@@ -1485,6 +1492,7 @@ private fun FloatingVirtualPhonePip(
                                 isSecureProtected -> "安全保护"
                                 frameLabel != null -> frameLabel
                                 isReadOnlyMirror -> "只读镜像"
+                                sharing -> shareDetail.ifBlank { solTr("共享中", "Sharing") }
                                 isHumanTakeover -> if (isTaskRunning) "已暂停" else "手动"
                                 isTaskRunning -> "执行中"
                                 else -> "实时"
@@ -1571,6 +1579,7 @@ private fun FloatingVirtualPhonePip(
                                 mustClearFrame = mustClearFrame,
                                 expanded = expanded,
                                 isTouchInteractive = isTouchInteractive && frameLabel == null,
+                                sharing = sharing,
                                 hasShellVd = hasShellVd,
                                 isReadOnlyMirror = isReadOnlyMirror,
                                 useDirectGpuSurface = allowTexture && !ai.sol.next.BuildConfig.SOL_CODEX_MOBILE,
@@ -1675,7 +1684,7 @@ private fun FloatingVirtualPhonePip(
                     // Collapsed-only high-contrast top status pill + bottom tap affordance (touch-transparent)
                     if (!expanded && frameLabel == null) {
                         val compactLandscape = h < 82.dp
-                        if (isTaskRunning) {
+                        if (isTaskRunning || sharing) {
                             Row(
                                 Modifier
                                     .align(Alignment.TopStart)
@@ -1694,7 +1703,8 @@ private fun FloatingVirtualPhonePip(
                                         .background(colors.accent, CircleShape),
                                 )
                                 Text(
-                                    text = if (slotNumber == null) friendlyVirtualAppName(topApp).take(4) else "屏 $slotNumber · " + friendlyVirtualAppName(topApp).take(4),
+                                    text = if (sharing) solTr("共享中", "Sharing")
+                                        else if (slotNumber == null) friendlyVirtualAppName(topApp).take(4) else "屏 $slotNumber · " + friendlyVirtualAppName(topApp).take(4),
                                     style = SolType.Micro.copy(fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold),
                                     color = colors.ink,
                                     maxLines = 1,
@@ -1789,7 +1799,9 @@ private fun FloatingVirtualPhonePip(
                     ) {
                         if (isTouchInteractive) PipIconButton(colors, SolIcons.Back, "返回", "sol-pip-back", onBack)
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            if (handoff) {
+                            if (sharing && onShare != null) {
+                                PipActionChip(colors, SolIcons.Spark, solTr("停止共享", "Stop sharing"), "sol-pip-chat-share-active", onShare, highlighted = true)
+                            } else if (handoff) {
                                 PipActionChip(
                                     colors, if (isHumanTakeover) SolIcons.Spark else SolIcons.Phone,
                                     if (isHumanTakeover) "交回 AI" else "接管", "sol-pip-takeover",
@@ -1817,6 +1829,11 @@ private fun FloatingVirtualPhonePip(
                                     )
                                 }
                                 if (handoff && onNextScreen != null) item("切换虚拟屏", "sol-pip-switch", onNextScreen)
+                                if (onShare != null) item(
+                                    if (sharing) solTr("停止向聊天共享", "Stop sharing with chat")
+                                    else solTr("共享至当前聊天", "Share with current chat"),
+                                    "sol-pip-chat-share", onShare,
+                                )
                                 if (!controls.showRefresh) item("刷新画面", "sol-pip-refresh", onRefreshFrame)
                                 if (!controls.showZoom) {
                                     item("缩小", "sol-pip-smaller", smaller)
@@ -1825,8 +1842,8 @@ private fun FloatingVirtualPhonePip(
                                 }
                                 if (hasShellVd) item(muteLabel, "sol-pip-mute", onToggleMute)
                                 if (canMoveToMain) item("切到主屏", "sol-pip-popout", onBringToFront)
-                                item("隐藏预览", "sol-pip-hide", onHide)
-                                if (slotNumber == null || !isTaskRunning) {
+                                item(if (sharing) solTr("停止共享并隐藏", "Stop sharing and hide") else "隐藏预览", "sol-pip-hide", onHide)
+                                if (!sharing && (slotNumber == null || !isTaskRunning)) {
                                     item(if (isTaskRunning) "停止任务" else "关闭虚拟屏", "sol-pip-close-display", onCloseDisplay, true)
                                 }
                             }
@@ -1927,13 +1944,14 @@ private fun FloatingVirtualPhonePip(
 
         // Top-right 1-tap × hide button when collapsed (never collides with TopStart pill or screen margin)
         if (!expanded) {
+            val closeLabel = if (sharing) solTr("停止共享并隐藏", "Stop sharing and hide") else "隐藏悬浮画面"
             Box(
                 Modifier
                     .align(Alignment.TopEnd)
                     .offset(x = 2.dp, y = (-2).dp)
                     .size(30.dp)
                     .clip(CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = "隐藏悬浮画面", onClick = onHide)
+                    .clickable(role = Role.Button, onClickLabel = closeLabel, onClick = onHide)
                     .testTag("sol-pip-collapsed-hide"),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1945,7 +1963,7 @@ private fun FloatingVirtualPhonePip(
                         .border(1.dp, colors.glassEdge, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(SolIcons.Close, "隐藏悬浮画面", Modifier.size(11.dp), tint = colors.ink)
+                    Icon(SolIcons.Close, closeLabel, Modifier.size(11.dp), tint = colors.ink)
                 }
             }
         }
@@ -1966,6 +1984,7 @@ private fun PipLiveFrameViewport(
     mustClearFrame: Boolean,
     expanded: Boolean,
     isTouchInteractive: Boolean,
+    sharing: Boolean,
     hasShellVd: Boolean,
     isReadOnlyMirror: Boolean,
     useDirectGpuSurface: Boolean,
@@ -2065,6 +2084,9 @@ private fun PipLiveFrameViewport(
                 .onGloballyPositioned { personalTouch.layout = it }
                 .then(
                     when {
+                        // The model owns this display until Stop. Never interleave a
+                        // personal gesture with an already queued model action.
+                        expanded && sharing -> Modifier.pointerInput(Unit) { detectTapGestures {} }
                         useNativeMultiTouch -> {
                             // 0ms 5-finger 120Hz real-time game & app touch streaming (NO outer pinch hijack!)
                             Modifier.pointerInput(expanded, isTouchInteractive, hasShellVd, preview, personalTouch.key) {
@@ -2408,7 +2430,7 @@ private fun PipLiveFrameViewport(
             }
 
             // 3. Honest Read-Only Mirror Indicator in expanded no-ADB mode
-            if (expanded && !isTouchInteractive) {
+            if (expanded && !isTouchInteractive && !sharing) {
                 Text(
                     text = if (isReadOnlyMirror) "只读镜像 · 不可触控" else "只读预览 · 连接无线调试可触控",
                     style = SolType.Micro.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),

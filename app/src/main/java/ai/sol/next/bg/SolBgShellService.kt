@@ -22,12 +22,16 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.IInterface
 import android.os.Looper
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
 import android.os.PersistableBundle
 import android.os.Process
 import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
+import android.system.StructPollfd
 import android.util.Base64
 import android.util.Log
 import android.view.Display
@@ -37,6 +41,7 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Surface
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -44,11 +49,80 @@ import java.lang.reflect.Method
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
 import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+
+/** The timed Process.waitFor on some devices polls at ~100 ms. Drain the pipe and wait
+ * for exit together, with one deadline on the caller. Never parse a partial dump. */
+internal fun readWindowDump(proc: java.lang.Process, timeoutMs: Long): Pair<Int, String> {
+    val read = FutureTask<Pair<Int, String>> {
+        val dump = proc.inputStream.bufferedReader().use { it.readText() }
+        proc.waitFor() to dump
+    }
+    return try {
+        proc.outputStream.close()
+        Thread(read, "SolWindowDump").apply { isDaemon = true }.start()
+        read.get(timeoutMs, TimeUnit.MILLISECONDS)
+    } catch (_: InterruptedException) {
+        Thread.currentThread().interrupt()
+        -1 to ""
+    } catch (_: Exception) {
+        -1 to ""
+    } finally {
+        read.cancel(true)
+        runCatching { if (proc.isAlive) proc.destroyForcibly() }
+        runCatching { proc.inputStream.close() }
+        runCatching { proc.errorStream.close() }
+    }
+}
+
+/**
+ * Request the same "window windows" dump as dumpsys, without forking twice per
+ * frame. Only the system service handle is reused. Each probe requires a new
+ * complete dump, including EOF and successful completion of the Binder call.
+ */
+private object WindowSnapshot {
+    // A wedged system service must not create an unbounded queue of stale probes.
+    private val writers = ThreadPoolExecutor(0, 4, 15, TimeUnit.SECONDS, SynchronousQueue<Runnable>(),
+        java.util.concurrent.ThreadFactory { job -> Thread(job, "SolWindowProbe").apply { isDaemon = true } })
+
+    fun read(window: IBinder, timeoutMs: Long): String {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        val (input, output) = ParcelFileDescriptor.createPipe()
+        input.use {
+            val writer = try {
+                writers.submit(Runnable { output.use { window.dump(it.fileDescriptor, arrayOf("windows")) } })
+            } catch (e: Exception) {
+                output.close()
+                throw e
+            }
+            // The worker owns the write end even after timeout. Closing only the
+            // read end unblocks a late producer without racing Binder's use of the fd.
+            val poll = arrayOf(StructPollfd().apply {
+                fd = input.fileDescriptor
+                events = OsConstants.POLLIN.toShort()
+            })
+            val bytes = ByteArrayOutputStream(64 * 1024)
+            val chunk = ByteArray(16 * 1024)
+            while (true) {
+                val remaining = deadline - SystemClock.uptimeMillis()
+                check(remaining > 0 && Os.poll(poll, remaining.toInt()) > 0)
+                val n = Os.read(input.fileDescriptor, chunk, 0, chunk.size)
+                if (n == 0) break
+                check(n > 0 && bytes.size() + n <= 8 * 1024 * 1024)
+                bytes.write(chunk, 0, n)
+            }
+            writer.get((deadline - SystemClock.uptimeMillis()).coerceAtLeast(0L), TimeUnit.MILLISECONDS)
+            return bytes.toString("UTF-8")
+        }
+    }
+}
 
 /**
  * Clean-slate Android 16/17 Background Virtual Display Shell Service running inside `app_process` (`uid 2000`).
@@ -2445,9 +2519,24 @@ class SolBgShellService(
         if (clean.startsWith(INTERNAL_DISPLAY_SECURE_CMD_PREFIX)) {
             val id = clean.removePrefix(INTERNAL_DISPLAY_SECURE_CMD_PREFIX).trim().toIntOrNull()
                 ?: return "ERR:1:invalid_display"
-            val (code, out) = sh("dumpsys", "window", "windows")
-            if (code != 0 || out.isBlank()) return "ERR:1:secure_probe_unavailable"
-            val isSecure = SolVirtualDisplay.hasExplicitSecureFlagForDisplay(out, id)
+            val timeout = TimeUnit.SECONDS.toMillis(CMD_TIMEOUT_SEC)
+            val out = try {
+                val window = (cachedWindowManagerService as? IInterface)?.asBinder()
+                if (window != null) WindowSnapshot.read(window, timeout) else {
+                    // Some OEM versions expose dumpsys but no IWindowManager proxy.
+                    val proc = ProcessBuilder("dumpsys", "window", "windows").redirectErrorStream(true).start()
+                    val (code, dump) = readWindowDump(proc, timeout)
+                    if (code != 0) return "ERR:1:secure_probe_unavailable"
+                    dump
+                }
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return "ERR:1:secure_probe_unavailable"
+            } catch (_: Exception) {
+                return "ERR:1:secure_probe_unavailable"
+            }
+            val isSecure = SolVirtualDisplay.checkedWindowProtection(out, id)
+                ?: return "ERR:1:secure_probe_unavailable"
             return if (isSecure) "OK:1" else "OK:0"
         }
         val detailed = clean.startsWith(INTERNAL_DISPLAY_HEALTH_DETAIL_CMD_PREFIX)

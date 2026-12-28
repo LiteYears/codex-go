@@ -24,6 +24,7 @@ import org.json.JSONObject
 /** Component test only. No sign-in, permission grants, agent requests or form submission. */
 class MobileBrowserProbe : Instrumentation() {
     private var enabled = false
+    private var computerUse = false
     private var ccSwitchPhase: String? = null
     private var reloadOnly = false
     private var localProxy: String? = null
@@ -32,7 +33,8 @@ class MobileBrowserProbe : Instrumentation() {
         reloadOnly = arguments?.getString("browserReload") == "true"
         localProxy = arguments?.getString("testProxyPort")
         ccSwitchPhase = arguments?.getString("ccSwitchUpgrade")
-        enabled = ccSwitchPhase != null || reloadOnly || arguments?.getString("browser") == "true"
+        computerUse = arguments?.getString("computerUse") == "true"
+        enabled = computerUse || ccSwitchPhase != null || reloadOnly || arguments?.getString("browser") == "true"
         start()
     }
 
@@ -43,6 +45,10 @@ class MobileBrowserProbe : Instrumentation() {
             check(Build.MODEL.startsWith("sdk_gphone") && targetContext.packageName == "ai.sol.next.aurora")
             val app = targetContext.applicationContext as SolNextApp
             check(app.auth.account.value == null) { "Use a signed-out test emulator" }
+            if (computerUse) {
+                verifyAndroidComputerUse(app, context.assets, result)
+                return@runCatching
+            }
             ccSwitchPhase?.let {
                 verifyCcSwitchUpgrade(app, it, result)
                 return@runCatching

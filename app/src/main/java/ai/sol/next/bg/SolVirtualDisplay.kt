@@ -391,10 +391,31 @@ class SolVirtualDisplay(
     // Monotonic Frame-Liveness & Anti-Freeze Telemetry
     private val _frameEpoch = AtomicLong(0L)
     val frameEpoch: Long get() = _frameEpoch.get()
+    /** Called under frameLock. Never block, access pixels or dispatch an action here. */
+    internal fun interface SharedFrameListener {
+        fun onSharedFrame(epoch: Long, publishedUptimeMs: Long)
+    }
+    /** Count a producer timestamp once. A timestamp of zero means the source
+     * provides none, so rely on the already-validated unique producer sequence. */
+    internal class SharedFrameClock {
+        private var prior = 0L
+        fun advance(timestampNs: Long): Boolean {
+            if (timestampNs <= 0L) return true
+            if (timestampNs == prior) return false
+            prior = timestampNs
+            return true
+        }
+    }
+    private val sharedFrameClock = SharedFrameClock()
+    private val sharedReader = java.util.concurrent.atomic.AtomicReference<SharedFrameListener?>()
+    private var lastPreviewPublishedMs = 0L // Handler thread only.
     private val _lastFreshFrameMs = AtomicLong(0L)
     val lastFreshFrameMs: Long get() = _lastFreshFrameMs.get()
     private val _lastNonBlackFrameMs = AtomicLong(0L)
     val lastNonBlackFrameMs: Long get() = _lastNonBlackFrameMs.get()
+    @Volatile private var priorSharedFrameMs = 0L
+    internal fun passiveGraceMs(baseMs: Long, requestedMs: Long): Long =
+        sharedProducerGrace(priorSharedFrameMs, baseMs, requestedMs)
     private val _lastBufferArrivalMs = AtomicLong(0L)
     val lastBufferArrivalMs: Long get() = _lastBufferArrivalMs.get()
     private val _lastPixelHash = AtomicLong(0L)
@@ -666,7 +687,10 @@ class SolVirtualDisplay(
         producer > (launchFence?.producer ?: 0L) && gpuTee?.acceptsProducer(producer) != false
 
     /** Called under frameLock only after a non-black image was copied successfully. */
-    private fun acceptFrame(producer: Long, nowMs: Long, sampledGrid: Boolean = false, lumaHash: Long = 0L) {
+    private fun acceptFrame(
+        producer: Long, nowMs: Long, sampledGrid: Boolean = false,
+        lumaHash: Long = 0L, timestampNs: Long = 0L,
+    ) {
         if (producer <= lastCopiedProducer) return
         lastCopiedProducer = producer
         launchAwaitingFirstFrameSinceMs = 0L
@@ -682,13 +706,18 @@ class SolVirtualDisplay(
                 lastLumaGrid = null
             }
             _lastLumaHash.set(lumaHash)
-            _lastNonBlackFrameMs.set(nowMs)
+            priorSharedFrameMs = _lastNonBlackFrameMs.getAndSet(nowMs)
             _frameEpoch.incrementAndGet()
         }
         livenessEscalator.onFreshFrameArrived()
         stage3Notified.set(false)
         _displayState.value = DisplayContentState.ACTIVE
         launchFence = null
+        // A preview re-render, an empty drain and a dropped/black buffer never reach here.
+        val listener = sharedReader.get()
+        if (listener != null && !removedBySystem.get() && !destroyed && sharedFrameClock.advance(timestampNs)) {
+            listener.onSharedFrame(_frameEpoch.get(), SystemClock.uptimeMillis())
+        }
     }
 
     /** Zero-IPC cached top package name on this VirtualDisplay (updated on launch, health probe, and topPackage()). */
@@ -1267,6 +1296,22 @@ class SolVirtualDisplay(
             val now = SystemClock.uptimeMillis()
             _lastBufferArrivalMs.set(now)
             cadenceClassifier.onBufferArrived(now)
+            // The ImageReader already dispatches on our display thread. A second timer
+            // races VSYNC (especially after an explicit snapshot) and can coalesce two
+            // consecutive producer buffers. Keep the existing thermal cap and retries.
+            if (sharedReader.get() != null && gpuTee == null && !reflexMode &&
+                frameIntervalMs <= ACTIVE_FRAME_INTERVAL_MS && !removedBySystem.get() &&
+                !isSecureProtected && consecutiveAcquireFailures == 0
+            ) {
+                if (scheduled) {
+                    handler.removeCallbacks(processRunnable)
+                    scheduled = false
+                }
+                lastProcessedAtMs = now
+                nextDueUptimeMs = now
+                acquireAndPublishLatest()
+                return@setOnImageAvailableListener
+            }
             val queued = pendingQueuedFrames.incrementAndGet()
             // ANTI-STARVATION GUARD: when throttled on a 60–120 FPS producer, if queued buffers reach
             // >= 2 out of maxImages=4, immediately drop ONLY the OLDEST slot via acquireNextImage() so
@@ -1433,11 +1478,21 @@ class SolVirtualDisplay(
         return health?.takeIf { it.alive && aliveCached }
     }
 
+    internal fun beginSharedRead(token: SharedFrameListener) {
+        sharedReader.set(token)
+        updateAdaptiveFrameInterval()
+        postInteractiveFrame(ensureRead = true)
+    }
+
+    internal fun endSharedRead(token: SharedFrameListener) {
+        if (sharedReader.compareAndSet(token, null)) updateAdaptiveFrameInterval()
+    }
+
     private fun updateAdaptiveFrameInterval() {
         val baseInterval = if (BuildConfig.SOL_CODEX_MOBILE) {
             val nowMs = SystemClock.uptimeMillis()
             when {
-                reflexMode -> ACTIVE_FRAME_INTERVAL_MS
+                reflexMode || sharedReader.get() != null -> ACTIVE_FRAME_INTERVAL_MS
                 interactiveMode -> SKYDIVE_INTERACTIVE_INTERVAL_MS
                 previewVisible && nowMs < previewBoostUntilMs -> SKYDIVE_HOT_INTERVAL_MS
                 previewVisible -> SKYDIVE_WARM_INTERVAL_MS
@@ -1447,6 +1502,7 @@ class SolVirtualDisplay(
         } else {
             when {
                 reflexMode -> REFLEX_FRAME_INTERVAL_MS
+                sharedReader.get() != null -> ACTIVE_FRAME_INTERVAL_MS
                 interactiveMode -> INTERACTIVE_FRAME_INTERVAL_MS
                 previewVisible -> ACTIVE_FRAME_INTERVAL_MS
                 // Continuous-render games (Vulkan/GLES FIFO) need >= 30Hz drain even when PiP is hidden!
@@ -1461,7 +1517,7 @@ class SolVirtualDisplay(
             baseInterval
         }
         gpuTee?.let { tee ->
-            val aiInterval = if (tee.hasAttachedPreview && !reflexMode) 250L else frameIntervalMs
+            val aiInterval = if (tee.hasAttachedPreview && !reflexMode && sharedReader.get() == null) 250L else frameIntervalMs
             tee.setAiContinuousIntervalMs(aiInterval)
         }
     }
@@ -1747,10 +1803,26 @@ class SolVirtualDisplay(
                 if (!copy.isRecycled) copy.recycle()
             }
         }
+        return snapshotStagingFrame(timed = false) { frame, _, _ -> block(frame) }
+    }
+
+    /** Copy pixels and capture their exact epoch and frame uptime under the same
+     * lock. Never label a rendered image with a newer frame while encoding it. */
+    internal fun <T> withTimedFrameSnapshot(block: (Bitmap, Long, Long) -> T): T? =
+        snapshotStagingFrame(timed = true, block = block)
+
+    private fun <T> snapshotStagingFrame(timed: Boolean, block: (Bitmap, Long, Long) -> T): T? {
         return synchronized(fullSnapshotLock) {
+            var epoch = 0L
+            var frameMs = 0L
             val rendered = synchronized(frameLock) {
                 val f = fullFrame
                 if (destroyed || !hasFrame || f == null || f.isRecycled) return@synchronized null
+                if (timed && (removedBySystem.get() || useGpuCapture || (gpuTee == null && _directGpuActive.value) ||
+                        _displayState.value != DisplayContentState.ACTIVE || !hasNonBlackFrame ||
+                        consecutiveBlackFrames > 0 || launchFence != null)) return@synchronized null
+                epoch = frameEpoch
+                frameMs = lastNonBlackFrameMs
                 val vp = fullFrameGeometry.resolveRenderAndInputViewport(
                     actualBufferWidth = f.width,
                     actualBufferHeight = f.height,
@@ -1787,7 +1859,7 @@ class SolVirtualDisplay(
                     dstRect = fullSnapshotDstRect,
                 )
             } ?: return@synchronized null
-            block(rendered)
+            block(rendered, epoch, frameMs)
         }
     }
 
@@ -1852,6 +1924,7 @@ class SolVirtualDisplay(
             }
             if (preview != null) synchronized(previewRing) {
                 if (previewRing.markPublished(preview, nowMs)) {
+                    lastPreviewPublishedMs = nowMs
                     deferredBitmap.published()
                     _liveFrames.value = preview
                     if (deferredEpoch == null) _frameSeq.value = _frameSeq.value + 1L
@@ -1871,7 +1944,14 @@ class SolVirtualDisplay(
             return cached
         }
         if (!destroyed && Looper.myLooper() != Looper.getMainLooper()) {
-            val fresh = withPinnedLivePreview { computeFastFrameSignature(it) }
+            // A shared thumbnail can trail the captured bitmap. Never associate its
+            // signature with the full-size producer epoch.
+            val fresh = if (sharedReader.get() != null && !useGpuCapture && !reflexMode) {
+                synchronized(frameLock) {
+                    fullFrame?.takeIf { !it.isRecycled && hasFrame && !destroyed &&
+                        !isSecureProtected && frameEpoch == curEpoch }?.let(::computeFastFrameSignature)
+                }
+            } else withPinnedLivePreview { computeFastFrameSignature(it) }
             if (!fresh.isNullOrEmpty()) {
                 latestSignatureHex = fresh
                 signatureComputedEpoch = curEpoch
@@ -1977,6 +2057,7 @@ class SolVirtualDisplay(
         consecutiveAcquireFailures = 0
 
         var gpuFailedThisFrame = false
+        var imageReleased = false
         try {
             val producer = tee?.aiProducer(image.timestamp) ?: nativeSequence
             if (!acceptsProducer(producer)) return
@@ -2043,8 +2124,40 @@ class SolVirtualDisplay(
             if (copyOutcome == CpuCopyOutcome.COPIED) {
                 gpuConsecutiveFailures = 0
                 val nowMs = SystemClock.uptimeMillis()
+                val sharingCpu = sharedReader.get() != null && !useGpuCapture && !reflexMode
+                if (sharingCpu) {
+                    // No plane or GPU buffer is referenced past the staging copy.
+                    // Free a producer slot before scaling or signature computation.
+                    imageReleased = runCatching { image.close() }.isSuccess
+                }
 
-                // ZERO-ALLOCATION FAST PATH when PiP is hidden OR direct GPU preview is active (& not in 60Hz reflex mode)!
+                // A collapsed thumbnail has six slots with a 200ms reuse fence. Pace
+                // only the miniature UI, keeping its final frame if a burst stops. All
+                // full-size copies and model wakeups have already happened above.
+                val previewDue = sharedPreviewDeadline(lastPreviewPublishedMs, nowMs, interactiveMode)
+                val deferPreview = sharingCpu && previewDue > nowMs && _liveFrames.value != null &&
+                    _rotation.value == capturedGeometry.normalizedRotation &&
+                    canRepublishDeferred(frameEpoch)
+                if (deferPreview) deferredBitmap.defer(frameEpoch, previewDue)
+                // Shared captures already publish the luma grid, raw hash and epoch.
+                // Only pay for native frame analysis on a signature watcher/request.
+                val sampleShared = sharingCpu && shouldComputeFrameSignature(
+                    reflex = false, preview = false, interactive = false,
+                    activeWatchers = activeSignatureWatchers.get(),
+                    lastRequestedMs = lastSignatureRequestedAtMs, nowMs = nowMs,
+                )
+                if (sampleShared) {
+                    synchronized(frameLock) {
+                        fullFrame?.takeIf { !it.isRecycled && hasFrame && !destroyed && !isSecureProtected }?.let {
+                            latestSignatureHex = computeFastFrameSignature(it)
+                            signatureComputedEpoch = frameEpoch
+                        }
+                    }
+                }
+                if (deferPreview) {
+                    _frameSeq.value = _frameSeq.value + 1L
+                    return
+                }
                 if ((!previewVisible || _directGpuActive.value) && !reflexMode && !useGpuCapture) {
                     val sig = synchronized(frameLock) {
                         val f = fullFrame
@@ -2063,7 +2176,7 @@ class SolVirtualDisplay(
                                 _rotation.value = capturedGeometry.normalizedRotation
                                 gpuTee?.setPreviewRotation(previewRotationFor(capturedGeometry.normalizedRotation))
                             }
-                            computeFastFrameSignature(f)
+                            if (sharingCpu) "" else computeFastFrameSignature(f)
                         }
                     }
                     if (sig.isNotEmpty()) {
@@ -2160,7 +2273,7 @@ class SolVirtualDisplay(
                     }
                 }
                 if (targetPair == null) {
-                    val sig = synchronized(frameLock) {
+                    val sig = if (sharingCpu) "" else synchronized(frameLock) {
                         val f = fullFrame
                         if (destroyed || f == null || f.isRecycled) "" else computeFastFrameSignature(f)
                     }
@@ -2190,7 +2303,7 @@ class SolVirtualDisplay(
                                 return
                             }
                             if (bmpHash != 0L) _lastPixelHash.set(bmpHash)
-                            acceptFrame(producer, nowMs)
+                            acceptFrame(producer, nowMs, timestampNs = image.timestamp)
                         }
                     } else {
                         consecutiveBlackFrames++
@@ -2242,7 +2355,7 @@ class SolVirtualDisplay(
                     lastRequestedMs = lastSignatureRequestedAtMs,
                     nowMs = nowMs,
                 )
-                if (needSignature) {
+                if (needSignature && !sharingCpu) {
                     latestSignatureHex = computeFastFrameSignature(preview)
                     signatureComputedEpoch = _frameEpoch.get()
                 }
@@ -2250,6 +2363,7 @@ class SolVirtualDisplay(
                     if (reflexMode) lastReflexPreviewPublishMs = nowMs
                     synchronized(previewRing) {
                         if (previewRing.markPublished(preview, nowMs)) {
+                            lastPreviewPublishedMs = nowMs
                             deferredBitmap.published()
                             _liveFrames.value = preview
                         }
@@ -2260,7 +2374,7 @@ class SolVirtualDisplay(
         } catch (t: Throwable) {
             Log.w(TAG, "Frame processing error on VirtualDisplay #$displayId: ${t.javaClass.simpleName}: ${t.message}")
         } finally {
-            runCatching { image.close() }
+            if (!imageReleased) runCatching { image.close() }
         }
 
         if (gpuFailedThisFrame && useGpuCapture && !destroyed) {
@@ -2285,6 +2399,27 @@ class SolVirtualDisplay(
             return
         }
         recreateCpuReaderOnHandler(reason, force)
+    }
+
+    /**
+     * An idle app does not submit more buffers. Give SurfaceFlinger a new consumer on
+     * the same display to request a real composite without injecting input or resizing.
+     * A swap is not proof of freshness: the observer must still see a new non-black frame.
+     */
+    internal fun requestStaticSharedFrame(epoch: Long, wait: VirtualFrameWait, current: () -> Boolean) {
+        if (!BuildConfig.SOL_CODEX_MOBILE || gpuTee != null) return
+        handler.post {
+            if (destroyed || removedBySystem.get() || isSecureProtected || explicitRecovery.get() ||
+                _displayState.value != DisplayContentState.ACTIVE || frameEpoch != epoch ||
+                wait.remaining() == 0L || !current()) return@post
+            // A producer buffer may already be queued before its listener runs.
+            // Drain it before replacing the surface, then check the grant again.
+            acquireAndPublishLatest()
+            if (destroyed || removedBySystem.get() || isSecureProtected || explicitRecovery.get() ||
+                _displayState.value != DisplayContentState.ACTIVE || frameEpoch != epoch ||
+                wait.remaining() == 0L || !current()) return@post
+            recreateCpuReaderOnHandler("shared_still_frame", force = true)
+        }
     }
 
     private fun recreateCpuReaderOnHandler(reason: String, force: Boolean = false): Boolean {
@@ -2443,7 +2578,7 @@ class SolVirtualDisplay(
             lastSecureProbeResult = false
             lastSecureProbeAtMs = 0L
             _lastPixelHash.set(rawHash)
-            acceptFrame(producer, nowMs, sampledGrid, lumaHash)
+            acceptFrame(producer, nowMs, sampledGrid, lumaHash, image.timestamp)
             return CpuCopyOutcome.COPIED
         }
     }
@@ -4315,6 +4450,18 @@ class SolVirtualDisplay(
 
     companion object {
         private const val TAG = "SolVirtualDisplay"
+        // A single frame after a pause has already spent part of a vsync in preflight.
+        // A steady producer keeps the longer grace period to avoid interrupting animation.
+        internal fun sharedProducerGrace(prior: Long, frame: Long, now: Long): Long {
+            if (frame <= 0L || now < frame) return 34L
+            val age = now - frame
+            if (age >= 36L) return 0L
+            if (prior > 0L && frame - prior >= 100L) return (18L - age).coerceAtLeast(0L)
+            return 34L
+        }
+
+        internal fun sharedPreviewDeadline(last: Long, now: Long, expanded: Boolean): Long =
+            if (expanded || last <= 0L || now < last) now else maxOf(now, last + RING_REUSE_COOLDOWN_MS / (MAX_RING_SLOTS - 1))
         internal fun needsSnapshotBlit(stale: Boolean, attached: Boolean, reflex: Boolean, alreadyDrained: Boolean) =
             stale || (attached && !reflex && !alreadyDrained)
 
@@ -4366,8 +4513,13 @@ class SolVirtualDisplay(
          * `dumpsys window windows`. Ordinary dark/black frames without this explicit signal
          * are NEVER classified as [DisplayContentState.SECURE_CONTENT].
          */
-        internal fun hasExplicitSecureFlagForDisplay(dumpsysOutput: String, displayId: Int): Boolean {
-            if (dumpsysOutput.isBlank() || displayId <= 0) return false
+        internal fun hasExplicitSecureFlagForDisplay(dumpsysOutput: String, displayId: Int): Boolean =
+            checkedWindowProtection(dumpsysOutput, displayId) == true
+
+        /** Only a recognizable, visible target window can clear a sharing check.
+         * Binder permission errors and missing display blocks are not proof of safety. */
+        internal fun checkedWindowProtection(dumpsysOutput: String, displayId: Int): Boolean? {
+            if (dumpsysOutput.isBlank() || displayId <= 0) return null
             val displayMarkerA = Regex("""\bmDisplayId=$displayId\b""")
             val displayMarkerB = Regex("""\bdisplayId=$displayId\b""")
             var inWindow = false
@@ -4375,9 +4527,13 @@ class SolVirtualDisplay(
             var explicitlyHidden = false
             var visibleEvidence = false
             var hasSecureFlag = false
+            var sawTarget = false
 
-            fun evalCurrentBlock(): Boolean =
-                inWindow && matchesDisplay && !explicitlyHidden && visibleEvidence && hasSecureFlag
+            fun evalCurrentBlock(): Boolean {
+                if (!inWindow || !matchesDisplay || explicitlyHidden || !visibleEvidence) return false
+                sawTarget = true
+                return hasSecureFlag
+            }
 
             for (line in dumpsysOutput.lineSequence()) {
                 val trimmed = line.trimStart()
@@ -4390,7 +4546,10 @@ class SolVirtualDisplay(
                     hasSecureFlag = false
                 }
                 if (!inWindow) continue
-                if (displayMarkerA.containsMatchIn(line) || displayMarkerB.containsMatchIn(line)) {
+                // dumpsys includes thousands of unrelated lines. Skip regex work only
+                // where the mandatory literal prefix cannot possibly match.
+                if (!matchesDisplay && (line.contains("mDisplayId=") && displayMarkerA.containsMatchIn(line) ||
+                        line.contains("displayId=") && displayMarkerB.containsMatchIn(line))) {
                     matchesDisplay = true
                 }
                 if (line.contains("mViewVisibility=0x0") ||
@@ -4408,13 +4567,13 @@ class SolVirtualDisplay(
                     explicitlyHidden = true
                 }
                 if (!hasSecureFlag) {
-                    if (WINDOW_NAMED_SECURE_REGEX.containsMatchIn(line) ||
+                    if ((line.contains("fl=") && WINDOW_NAMED_SECURE_REGEX.containsMatchIn(line)) ||
                         line.contains("mSecureLocked=true") ||
                         line.contains("isSecure=true")
                     ) {
                         hasSecureFlag = true
                     } else {
-                        val hexMatch = WINDOW_HEX_FLAGS_REGEX.find(line)
+                        val hexMatch = if (line.contains("fl=#")) WINDOW_HEX_FLAGS_REGEX.find(line) else null
                         if (hexMatch != null) {
                             val flags = hexMatch.groupValues[1].toLongOrNull(16) ?: 0L
                             if ((flags and LAYOUT_PARAMS_FLAG_SECURE) != 0L) {
@@ -4424,7 +4583,8 @@ class SolVirtualDisplay(
                     }
                 }
             }
-            return evalCurrentBlock()
+            if (evalCurrentBlock()) return true
+            return if (sawTarget) false else null
         }
         private const val ACQUIRE_RETRY_DELAY_MS = 80L
         private const val MIN_READER_RECREATE_INTERVAL_MS = 4_000L
