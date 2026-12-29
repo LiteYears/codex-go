@@ -1896,7 +1896,7 @@ private fun SolCanvasWorkspaceRoot(
         app.settings.setNotificationVoiceReadout(next)
         if (next) {
             if (!app.notificationReader.isNotificationAccessEnabled()) {
-                showToast(ai.sol.next.i18n.SolLabels.show("已开启通知语音朗读 · 请勾选 ${ai.sol.next.clientDisplayName} 的通知读取权限"))
+                showToast(ai.sol.next.i18n.SolLabels.tr("已开启通知语音朗读 · 请勾选 ${ai.sol.next.clientDisplayName} 的通知读取权限", "Notification readout enabled · Allow notification access for ${ai.sol.next.clientDisplayName}"))
                 app.notificationReader.openNotificationAccessSettings()
             } else {
                 showToast(ai.sol.next.i18n.SolLabels.show("✓ 通知语音朗读已开启（开车 / 休息自动播报）"))
@@ -3941,7 +3941,7 @@ private fun SolCanvasWorkspaceRoot(
                                 color = radarPal.ink,
                             )
                             Text(
-                                text = ai.sol.next.i18n.SolLabels.show("确认后，${ai.sol.next.clientDisplayName} 将读取当前屏幕内容并提交给已配置的 AI 模型进行分析。如非本人主动发起，请点击取消拦截。"),
+                                text = ai.sol.next.i18n.SolLabels.tr("确认后，${ai.sol.next.clientDisplayName} 将读取当前屏幕内容并提交给已配置的 AI 模型进行分析。如非本人主动发起，请点击取消拦截。", "Once confirmed, ${ai.sol.next.clientDisplayName} will read the current screen and send it to your configured AI model. Tap Cancel if you did not initiate this."),
                                 style = SolType.Micro.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                                 color = radarPal.ink2,
                             )
@@ -4038,7 +4038,10 @@ private fun SolCanvasConfirmationAndAskDialogs(
                             )
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = "始终允许「${category.label}」并同步设置开关",
+                                    text = ai.sol.next.i18n.solTr(
+                                        "始终允许「${category.label}」并同步设置开关",
+                                        "Always allow \"${ai.sol.next.i18n.SolLabels.show(category.label)}\" & sync setting",
+                                    ),
                                     style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                                     color = m3Pal.blue,
                                 )

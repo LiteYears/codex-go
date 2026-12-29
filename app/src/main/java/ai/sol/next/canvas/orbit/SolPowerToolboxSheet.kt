@@ -359,7 +359,7 @@ internal fun SolPowerToolboxSheet(
                     FilterChip(
                         selected = activeTab == idx,
                         onClick = { activeTab = idx },
-                        label = { Text(label, fontSize = 12.sp, maxLines = 1, softWrap = false) },
+                        label = { Text(ai.sol.next.i18n.SolLabels.show(label), fontSize = 12.sp, maxLines = 1, softWrap = false) },
                     )
                 }
             }
@@ -521,12 +521,18 @@ internal fun SolPowerToolboxSheet(
                         ) {
                             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    text = "✓ 自动识别：${curPreview.detectedSource} · ${curPreview.threads.size} 个会话 · ${curPreview.totalTurns} 轮对话",
+                                    text = solTr(
+                                        "✓ 自动识别：${curPreview.detectedSource} · ${curPreview.threads.size} 个会话 · ${curPreview.totalTurns} 轮对话",
+                                        "✓ Detected: ${ai.sol.next.i18n.SolLabels.show(curPreview.detectedSource)} · ${curPreview.threads.size} threads · ${curPreview.totalTurns} turns",
+                                    ),
                                     style = SolType.BodyStrong.copy(fontSize = 13.sp),
                                     color = palette.ink,
                                 )
                                 Text(
-                                    text = "估算净内容量：${curPreview.estimatedTokens} tokens · 将完整保留所有上下文写入 Sol 对话列表",
+                                    text = solTr(
+                                        "估算净内容量：${curPreview.estimatedTokens} tokens · 将完整保留所有上下文写入 Sol 对话列表",
+                                        "Estimated size: ${curPreview.estimatedTokens} tokens · Full context preserved in Sol chat list",
+                                    ),
                                     style = SolType.Micro.copy(fontSize = 11.5.sp),
                                     color = palette.ink3,
                                 )
@@ -757,12 +763,18 @@ internal fun SolPowerToolboxSheet(
                                     Surface(shape = RoundedCornerShape(10.dp), color = palette.bg.copy(alpha = 0.7f), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(
-                                                text = "${ev.clientLabel} · ${ev.model} · ${ev.latencyMs}ms ${if (ev.exactFromUsageHeader) "✓精确Usage" else "~估算"}",
+                                                text = solTr(
+                                                    "${ev.clientLabel} · ${ev.model} · ${ev.latencyMs}ms ${if (ev.exactFromUsageHeader) "✓精确Usage" else "~估算"}",
+                                                    "${ev.clientLabel} · ${ev.model} · ${ev.latencyMs}ms ${if (ev.exactFromUsageHeader) "✓ Exact usage" else "~Est."}",
+                                                ),
                                                 style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                                                 color = palette.ink,
                                             )
                                             Text(
-                                                text = "Prompt ${ev.promptTokens} (隐藏System≈${ev.systemPromptTokens}, 缓存${ev.cachedTokens}) + Output ${ev.completionTokens} = ${ev.totalTokens} tok",
+                                                text = solTr(
+                                                    "Prompt ${ev.promptTokens} (隐藏System≈${ev.systemPromptTokens}, 缓存${ev.cachedTokens}) + Output ${ev.completionTokens} = ${ev.totalTokens} tok",
+                                                    "Prompt ${ev.promptTokens} (Hidden System≈${ev.systemPromptTokens}, Cached ${ev.cachedTokens}) + Output ${ev.completionTokens} = ${ev.totalTokens} tok",
+                                                ),
                                                 style = SolType.Micro.copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
                                                 color = palette.ink3,
                                             )
@@ -806,7 +818,10 @@ internal fun SolPowerToolboxSheet(
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
-                                                "${loadedAuditFileText!!.length} 字符（已独立缓冲）",
+                                                solTr(
+                                                    "${loadedAuditFileText!!.length} 字符（已独立缓冲）",
+                                                    "${loadedAuditFileText!!.length} chars (buffered)",
+                                                ),
                                                 style = SolType.Micro.copy(fontSize = 11.sp),
                                                 color = palette.ink3,
                                             )
@@ -886,7 +901,7 @@ internal fun SolPowerToolboxSheet(
                             }
                             if (!offlineAuditError.isNullOrBlank()) {
                                 Surface(shape = RoundedCornerShape(10.dp), color = palette.redSoft, modifier = Modifier.fillMaxWidth()) {
-                                    Text(offlineAuditError!!, style = SolType.Micro.copy(fontSize = 11.5.sp), color = palette.red, modifier = Modifier.padding(8.dp))
+                                    Text(ai.sol.next.i18n.SolLabels.show(offlineAuditError!!), style = SolType.Micro.copy(fontSize = 11.5.sp), color = palette.red, modifier = Modifier.padding(8.dp))
                                 }
                             }
                             offlineAuditReport?.let { rep ->

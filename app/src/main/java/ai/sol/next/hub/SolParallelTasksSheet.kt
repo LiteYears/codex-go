@@ -267,7 +267,7 @@ fun SolParallelTasksSheet(
                                     size = 14.dp,
                                 )
                                 Text(
-                                    text = if (composerOpen) "收起" else "新建",
+                                    text = ai.sol.next.i18n.solTr(if (composerOpen) "收起" else "新建"),
                                     style = SolType.Label.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                                     color = if (composerOpen) palette.ink2 else palette.onBlueContainer,
                                     maxLines = 1,
@@ -551,7 +551,7 @@ private fun PrimaryChannelMissionCard(
                 ) {
                     MissionStatusDot(isRunning = true, color = palette.blue)
                     Text(
-                        text = "主通道 · ${human.stageTag}",
+                        text = "${ai.sol.next.i18n.SolLabels.tr("主通道", "Primary")} · ${ai.sol.next.i18n.SolLabels.show(human.stageTag)}",
                         style = SolType.Label.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                         color = palette.blue,
                         maxLines = 1,
@@ -566,7 +566,7 @@ private fun PrimaryChannelMissionCard(
             }
 
             Text(
-                text = live.intentText.ifBlank { "主通道任务执行中" },
+                text = live.intentText.ifBlank { ai.sol.next.i18n.SolLabels.tr("主通道任务执行中", "Primary task running") },
                 style = SolType.BodyStrong.copy(
                     fontSize = 15.sp,
                     lineHeight = 21.sp,
@@ -587,7 +587,7 @@ private fun PrimaryChannelMissionCard(
             )
 
             Text(
-                text = preview,
+                text = ai.sol.next.i18n.SolLabels.show(preview),
                 style = SolType.Caption.copy(fontSize = 13.sp, lineHeight = 19.sp),
                 color = palette.ink2,
                 maxLines = if (expanded) 12 else 2,
@@ -607,14 +607,14 @@ private fun PrimaryChannelMissionCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 MissionActionPill(
-                    label = if (expanded) "收起" else "查看",
+                    label = if (expanded) ai.sol.next.i18n.SolLabels.tr("收起", "Collapse") else ai.sol.next.i18n.SolLabels.tr("查看", "View"),
                     bg = palette.surfaceHigh,
                     fg = palette.ink,
                     border = hairline,
                     onClick = onToggleExpand,
                 )
                 MissionActionPill(
-                    label = "停止",
+                    label = ai.sol.next.i18n.SolLabels.tr("停止", "Stop"),
                     bg = warmRedSoft,
                     fg = warmRed,
                     border = warmRed.copy(alpha = 0.16f),
@@ -754,7 +754,7 @@ private fun ParallelTaskMissionCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     MissionActionPill(
-                        label = if (expanded) "收起" else "查看",
+                        label = if (expanded) ai.sol.next.i18n.SolLabels.tr("收起", "Collapse") else ai.sol.next.i18n.SolLabels.tr("查看", "View"),
                         bg = palette.surfaceHigh,
                         fg = palette.ink,
                         border = hairline,
@@ -764,7 +764,7 @@ private fun ParallelTaskMissionCard(
                     when (task.status) {
                         ParallelTaskStatus.RUNNING -> {
                             MissionActionPill(
-                                label = "停止",
+                                label = ai.sol.next.i18n.SolLabels.tr("停止", "Stop"),
                                 bg = warmRedSoft,
                                 fg = warmRed,
                                 border = warmRed.copy(alpha = 0.16f),

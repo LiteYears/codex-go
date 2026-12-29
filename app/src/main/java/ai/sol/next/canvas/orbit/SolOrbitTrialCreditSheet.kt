@@ -610,7 +610,7 @@ internal fun OrbitTrialCreditSheet(
                             )
                         }
                         Text(
-                            text = if (gatewayExpanded) "收起" else "展开",
+                            text = ai.sol.next.i18n.solTr(if (gatewayExpanded) "收起" else "展开"),
                             style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                             color = palette.blue,
                         )

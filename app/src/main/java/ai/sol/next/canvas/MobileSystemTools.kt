@@ -1345,7 +1345,10 @@ internal fun MobileSystemTools(
                                     color = if (dark) Color(0xFF2D2212) else Color(0xFFFFF8E6),
                                 ) {
                                     Text(
-                                        "实时分区备份（非官方原厂提取）：${img.displayName}\n  SHA-256: ${img.info.sha256.take(24)}… · ${img.downloadsPath}",
+                                        solTr(
+                                            "实时分区备份（非官方原厂提取）：${img.displayName}\n  SHA-256: ${img.info.sha256.take(24)}… · ${img.downloadsPath}",
+                                            "Live partition backup (not official factory image): ${img.displayName}\n  SHA-256: ${img.info.sha256.take(24)}… · ${img.downloadsPath}",
+                                        ),
                                         Modifier.padding(10.dp),
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 11.5.sp,
@@ -1424,7 +1427,10 @@ internal fun MobileSystemTools(
                                     color = if (dark) Color(0xFF0D1117) else Color(0xFFF6F8FA),
                                 ) {
                                     Text(
-                                        "✓ 就绪：${img.displayName}\n  分区: ${img.partitionName} · ANDROID! v${img.info.headerVersion} · ${img.info.fileSize / 1024} KB\n  临时启动: ${if (img.info.supportsTempBoot) "支持 fastboot boot" else "仅支持 flash 刷入"}\n  SHA-256: ${img.info.sha256.take(28)}…",
+                                        solTr(
+                                            "✓ 就绪：${img.displayName}\n  分区: ${img.partitionName} · ANDROID! v${img.info.headerVersion} · ${img.info.fileSize / 1024} KB\n  临时启动: ${if (img.info.supportsTempBoot) "支持 fastboot boot" else "仅支持 flash 刷入"}\n  SHA-256: ${img.info.sha256.take(28)}…",
+                                            "✓ Ready: ${img.displayName}\n  Partition: ${img.partitionName} · ANDROID! v${img.info.headerVersion} · ${img.info.fileSize / 1024} KB\n  Temp boot: ${if (img.info.supportsTempBoot) "fastboot boot supported" else "flash only"}\n  SHA-256: ${img.info.sha256.take(28)}…",
+                                        ),
                                         Modifier.padding(10.dp),
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 11.5.sp,

@@ -114,19 +114,22 @@ fun SolSoftwareBuilderSheet(
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = if (resolvedRoute == null) {
+                        text = ai.sol.next.i18n.solTr(if (resolvedRoute == null) {
                             "尚未添加可用模型 · 请先添加自定义模型"
                         } else if (resolvedRoute.autoStrongestFallback) {
                             "⚡ 当前生效：自动最强模型「${resolvedRoute.label}」· 最高推理深度"
                         } else {
                             "✓ 当前指定：「${resolvedRoute.label}」· 推理深度 ${resolvedRoute.effort.uppercase()}"
-                        },
+                        }),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (resolvedRoute != null) palette.blue else palette.amber,
                     )
                     Text(
-                        text = "多模态素材引擎：$mediaStatus",
+                        text = ai.sol.next.i18n.solTr(
+                            "多模态素材引擎：$mediaStatus",
+                            "Multimodal engine: ${ai.sol.next.i18n.SolLabels.show(mediaStatus)}",
+                        ),
                         fontSize = 12.sp,
                         color = palette.ink2,
                     )
@@ -174,7 +177,10 @@ fun SolSoftwareBuilderSheet(
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "自动选择最强模型 + 最高推理深度${if (isAuto && autoConsentAgreed) "（已同意启用 ✓）" else "（推荐）"}",
+                        text = ai.sol.next.i18n.solTr(
+                            "自动选择最强模型 + 最高推理深度${if (isAuto && autoConsentAgreed) "（已同意启用 ✓）" else "（推荐）"}",
+                            "Auto-pick top model + max reasoning${if (isAuto && autoConsentAgreed) " (Enabled ✓)" else " (Recommended)"}",
+                        ),
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.ink,
@@ -221,7 +227,10 @@ fun SolSoftwareBuilderSheet(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "${c.modelId} · 工程评分 $score",
+                                    text = ai.sol.next.i18n.solTr(
+                                        "${c.modelId} · 工程评分 $score",
+                                        "${c.modelId} · Engineering score $score",
+                                    ),
                                     fontSize = 12.sp,
                                     color = palette.ink3,
                                     maxLines = 1,
@@ -229,7 +238,7 @@ fun SolSoftwareBuilderSheet(
                                 )
                             }
                             Text(
-                                text = if (chosen) "已选 ✓" else "选择",
+                                text = ai.sol.next.i18n.solTr(if (chosen) "已选 ✓" else "选择"),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (chosen) palette.blue else palette.ink3,

@@ -32,7 +32,7 @@ internal fun RuntimeNotice(connect: (() -> Unit)?, ink: Color) {
                 )
                 Spacer(Modifier.width(8.dp))
             }
-            Text(state.text, Modifier.weight(1f), color = ink, fontSize = 13.sp)
+            Text(ai.sol.next.i18n.solTr(state.text), Modifier.weight(1f), color = ink, fontSize = 13.sp)
             if (state.step == Step.RETRY) TextButton(onClick = { install.prepare(manual = true) }) {
                 Text(ai.sol.next.i18n.solTr("重试", "Retry"))
             }
@@ -43,11 +43,11 @@ internal fun RuntimeNotice(connect: (() -> Unit)?, ink: Color) {
         if (it != null) install.prepare(source = it)
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (connect == null && state.step == Step.CONNECT) "${ai.sol.next.agentDisplayName} + Termux" else state.text, Modifier.weight(1f), color = ink, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+        Text(if (connect == null && state.step == Step.CONNECT) "${ai.sol.next.agentDisplayName} + Termux" else ai.sol.next.i18n.solTr(state.text), Modifier.weight(1f), color = ink, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
         when (state.step) {
-            Step.CONNECT -> if (connect != null) TextButton(onClick = connect) { Text("连接 GitHub") }
+            Step.CONNECT -> if (connect != null) TextButton(onClick = connect) { Text(ai.sol.next.i18n.solTr("连接 GitHub", "Connect GitHub")) }
             Step.RETRY, Step.WAIT -> TextButton(onClick = { install.prepare(manual = true) }) {
-                Text(if (state.step == Step.WAIT) "立即下载" else "重试")
+                Text(if (state.step == Step.WAIT) ai.sol.next.i18n.solTr("立即下载", "Download now") else ai.sol.next.i18n.solTr("重试", "Retry"))
             }
             Step.READY -> TextButton(onClick = { install.requestInstall(context) }) { Text(ai.sol.next.i18n.solTr("安装组件", "Install component")) }
             else -> Unit

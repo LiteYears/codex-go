@@ -91,7 +91,7 @@ fun SolExternalApiSheet(
         runCatching {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText(label, content))
-            Toast.makeText(context, "已复制$label", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, ai.sol.next.i18n.SolLabels.tr("已复制$label", "Copied ${ai.sol.next.i18n.SolLabels.show(label)}"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -132,7 +132,7 @@ fun SolExternalApiSheet(
                     border = BorderStroke(0.8.dp, if (state.running) palette.green else palette.border),
                 ) {
                     Text(
-                        text = if (state.running) "运行中 :${state.port}" else "未开启",
+                        text = ai.sol.next.i18n.solTr(if (state.running) "运行中 :${state.port}" else "未开启"),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (state.running) palette.green else palette.ink3,
@@ -254,7 +254,14 @@ fun SolExternalApiSheet(
                         paletteBlue = palette.blue,
                         onCopy = { copyText("OpenAPI 地址",state.localUrl+"/openapi.json") },
                     )
-                    Text("其他 AI 可通过 MCP 发现并提交任务、查询执行结果。MCP 与能力描述始终需要令牌，手机上的权限与确认流程继续生效。",fontSize=12.sp,color=palette.ink3)
+                    Text(
+                        ai.sol.next.i18n.solTr(
+                            "其他 AI 可通过 MCP 发现并提交任务、查询执行结果。MCP 与能力描述始终需要令牌，手机上的权限与确认流程继续生效。",
+                            "Other AIs can discover, submit tasks, and query results via MCP. Token auth and on-device permissions & confirmations remain required.",
+                        ),
+                        fontSize = 12.sp,
+                        color = palette.ink3,
+                    )
                     ApiCopyRow(
                         label = "简易令牌",
                         value = state.apiToken,
@@ -350,7 +357,7 @@ fun SolExternalApiSheet(
                             FilterChip(
                                 selected = selectedSnippet == id,
                                 onClick = { selectedSnippet = id },
-                                label = { Text(label, fontSize = 12.sp) },
+                                label = { Text(ai.sol.next.i18n.SolLabels.show(label), fontSize = 12.sp) },
                             )
                         }
                     }
@@ -392,7 +399,10 @@ fun SolExternalApiSheet(
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "最近外部调用记录（累计 ${state.totalCalls} 次）",
+                            text = ai.sol.next.i18n.solTr(
+                                "最近外部调用记录（累计 ${state.totalCalls} 次）",
+                                "Recent external calls (${state.totalCalls} total)",
+                            ),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.ink,
@@ -458,7 +468,7 @@ private fun ApiCopyRow(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(label, fontSize = 11.5.sp, color = paletteSub)
+            Text(ai.sol.next.i18n.SolLabels.show(label), fontSize = 11.5.sp, color = paletteSub)
             Text(
                 text = value,
                 fontFamily = FontFamily.Monospace,

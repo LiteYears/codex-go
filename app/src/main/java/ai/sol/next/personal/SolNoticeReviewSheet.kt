@@ -66,7 +66,12 @@ fun SolNoticeReviewSheet(app:SolNextApp,onDismiss:()->Unit) {
                             if(dateText.isBlank() && !needsDate)dateText=time(entry.dueAt)
                             saved=false
                         })
-                        Text("[${entry.id}] ${entry.text}\n${time(entry.dueAt).ifBlank { "未设时间" }}")
+                        Text(
+                            ai.sol.next.i18n.solTr(
+                                "[${entry.id}] ${entry.text}\n${time(entry.dueAt).ifBlank { "未设时间" }}",
+                                "[${entry.id}] ${entry.text}\n${time(entry.dueAt).ifBlank { "No time set" }}",
+                            ),
+                        )
                     }
                 }
                 OutlinedTextField(title,{title=it;saved=false},label={Text(ai.sol.next.i18n.SolLabels.show("确认后的事项内容"))},modifier=Modifier.fillMaxWidth())
@@ -75,7 +80,12 @@ fun SolNoticeReviewSheet(app:SolNextApp,onDismiss:()->Unit) {
                     Checkbox(cancel,onCheckedChange={cancel=it;saved=false})
                     Text(ai.sol.next.i18n.SolLabels.show("通知确认取消所选事项"))
                 }
-                Text("本地时区 ${ZoneId.systemDefault()}。相同通知再次提交会返回原记录，避免重复创建。")
+                Text(
+                    ai.sol.next.i18n.solTr(
+                        "本地时区 ${ZoneId.systemDefault()}。相同通知再次提交会返回原记录，避免重复创建。",
+                        "Local time zone ${ZoneId.systemDefault()}. Resubmitting the same notice returns the existing record to avoid duplicates.",
+                    ),
+                )
             }
         },
         confirmButton={
@@ -95,7 +105,7 @@ fun SolNoticeReviewSheet(app:SolNextApp,onDismiss:()->Unit) {
                     }.onFailure { message="操作未确认完成，请核对账号、原记录、时间和是否含有敏感信息。" }
                     busy=false
                 }
-            }) { Text(if(busy)"保存中…" else if(saved)"已保存" else "确认更新") }
+            }) { Text(ai.sol.next.i18n.solTr(if(busy)"保存中…" else if(saved)"已保存" else "确认更新")) }
         },
         dismissButton={TextButton(onClick=onDismiss){Text(ai.sol.next.i18n.SolLabels.show("关闭"))}})
 }

@@ -360,7 +360,7 @@ fun SolOrbitLiveVoiceScreen(
                                         size = 16.dp,
                                     )
                                     Text(
-                                        text = if (speakerOn) "扬声器外放（切换听筒）" else "听筒模式（切换扬声器）",
+                                        text = ai.sol.next.i18n.solTr(if (speakerOn) "扬声器外放（切换听筒）" else "听筒模式（切换扬声器）"),
                                         style = SolType.Body.copy(fontSize = 13.5.sp),
                                         color = Color(0xFFE2E8F0),
                                         maxLines = 1,
@@ -386,7 +386,7 @@ fun SolOrbitLiveVoiceScreen(
                                         size = 16.dp,
                                     )
                                     Text(
-                                        text = if (virtualScreen.active) "查看运行中的虚拟屏" else "打开后台虚拟屏",
+                                        text = ai.sol.next.i18n.solTr(if (virtualScreen.active) "查看运行中的虚拟屏" else "打开后台虚拟屏"),
                                         style = SolType.Body.copy(fontSize = 13.5.sp),
                                         color = Color(0xFFE2E8F0),
                                         maxLines = 1,
@@ -637,7 +637,7 @@ fun SolOrbitLiveVoiceScreen(
                         size = 15.dp,
                     )
                     Text(
-                        text = if (virtualScreen.active) "虚拟屏 · 共驾" else "虚拟屏",
+                        text = ai.sol.next.i18n.solTr(if (virtualScreen.active) "虚拟屏 · 共驾" else "虚拟屏"),
                         style = SolType.Micro.copy(
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Medium,
@@ -1533,9 +1533,9 @@ private fun OrbitLiveCompactTaskCapsule(
                 )
                 Text(
                     text = when {
-                        isTaskRunning && stepCount > 0 -> "后台执行中 · 第 $stepCount 步"
-                        isTaskRunning -> "后台执行中"
-                        else -> "独立虚拟屏就绪"
+                        isTaskRunning && stepCount > 0 -> ai.sol.next.i18n.SolLabels.tr("后台执行中 · 第 $stepCount 步", "Running in background · Step $stepCount")
+                        isTaskRunning -> ai.sol.next.i18n.SolLabels.tr("后台执行中", "Running in background")
+                        else -> ai.sol.next.i18n.SolLabels.tr("独立虚拟屏就绪", "Virtual Display Ready")
                     },
                     style = SolType.Micro.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
                     color = Color(0xFF93C5FD),
@@ -1551,7 +1551,7 @@ private fun OrbitLiveCompactTaskCapsule(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = humanizedStep.headline,
+                text = ai.sol.next.i18n.SolLabels.show(humanizedStep.headline),
                 style = SolType.Micro.copy(fontSize = 11.5.sp),
                 color = Color(0xB8CBD5E1),
                 maxLines = 1,

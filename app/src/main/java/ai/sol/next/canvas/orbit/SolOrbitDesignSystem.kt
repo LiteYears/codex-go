@@ -1253,7 +1253,7 @@ internal fun OrbitPlusToolsBottomSheet(
                                             if (active) Box(Modifier.align(Alignment.TopEnd).size(7.dp).clip(CircleShape).background(palette.green))
                                         }
                                         Spacer(Modifier.height(7.dp))
-                                        Text(action.label, fontSize = 13.sp, lineHeight = 17.sp, minLines = 2,
+                                        Text(ai.sol.next.i18n.solTr(action.label), fontSize = 13.sp, lineHeight = 17.sp, minLines = 2,
                                             color = if (active) palette.onBlueContainer else palette.ink,
                                             fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
                                     }
@@ -1273,7 +1273,7 @@ internal fun OrbitPlusToolsBottomSheet(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         OrbitIcon(action.icon, palette.ink2, 21.dp)
-                        Text(action.label, fontSize = 15.5.sp, lineHeight = 21.sp, color = palette.ink, modifier = Modifier.weight(1f))
+                        Text(ai.sol.next.i18n.solTr(action.label), fontSize = 15.5.sp, lineHeight = 21.sp, color = palette.ink, modifier = Modifier.weight(1f))
                         OrbitIcon(OrbitIconKind.CHEVRON_RIGHT, palette.ink3, 15.dp)
                     }
                 }
@@ -1352,8 +1352,8 @@ internal fun OrbitSimultaneousVoiceBar(
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             if (!compact) Text(
-                if (isTaskRunning) dockText("语音执行中", "Voice task", "Задача голосом")
-                else dockText("实时语音", "Live voice", "Голосовой режим"),
+                ai.sol.next.i18n.solTr(if (isTaskRunning) dockText("语音执行中", "Voice task", "Задача голосом")
+                else dockText("实时语音", "Live voice", "Голосовой режим")),
                 fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold,
                 color = palette.blue, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )

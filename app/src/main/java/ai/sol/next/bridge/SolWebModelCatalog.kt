@@ -147,7 +147,7 @@ internal object SolWebModelCatalog {
 
     internal fun isKnownReasoningModel(model: String): Boolean {
         if (isNonReasoningUtilityModel(model)) return false
-        if (SolProviderGateway.isDeepSeekFamilyTarget(model)) return SolProviderGateway.isAllowedDeepSeekModel(model)
+        if (SolProviderGateway.isDeepSeekFamilyTarget(model)) return SolProviderGateway.isDeepSeekV41FlashModel(model)
         val bare = SolAnyModelMasterEngine.normalizeBareModelId(model)
         return SolAnyModelMasterEngine.isOpenAiReasoningModel(bare) ||
             bare in otherGpt6ChatModels ||
@@ -167,7 +167,7 @@ internal object SolWebModelCatalog {
     }
 
     private fun contextWindowFor(model: String): Int {
-        if (SolProviderGateway.isDeepSeekFamilyTarget(model) && SolProviderGateway.isAllowedDeepSeekModel(model)) {
+        if (SolProviderGateway.isDeepSeekV41FlashModel(model)) {
             return 1_048_576
         }
         val bare = SolAnyModelMasterEngine.normalizeBareModelId(model)

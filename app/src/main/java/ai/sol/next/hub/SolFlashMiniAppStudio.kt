@@ -642,7 +642,7 @@ internal fun SolFlashMiniAppSheet(
                     color = palette.blueContainer,
                 ) {
                     Text(
-                        text = "${savedApps.size} 个应用",
+                        text = solTr("${savedApps.size} 个应用", "${savedApps.size} apps"),
                         style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                         color = palette.onBlueContainer,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),

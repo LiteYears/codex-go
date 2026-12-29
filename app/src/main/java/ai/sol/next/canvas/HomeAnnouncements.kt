@@ -146,7 +146,7 @@ internal fun HomeAnnouncements(app: SolNextApp, signedIn: Boolean, web: WebView?
                     Text("\n" + item.zh + "\n\n" + item.en)
                 }
             },
-            confirmButton = { TextButton(onClick = ::dismiss) { Text("知道了 / Got it") } },
+            confirmButton = { TextButton(onClick = ::dismiss) { Text(ai.sol.next.i18n.solTr("知道了", "Got it")) } },
         )
     }
 }

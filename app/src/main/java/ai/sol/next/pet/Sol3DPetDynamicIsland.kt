@@ -731,7 +731,7 @@ private fun CollapsedStrollingIslandContent(
                 isFocusing -> {
                     PulsingStatusDot(color = ISLAND_BLUE, clockState = ambientClockState, reduceMotion = reduceMotion)
                     Text(
-                        text = "专注 $focusLabel",
+                        text = ai.sol.next.i18n.solTr("专注 $focusLabel", "Focus $focusLabel"),
                         color = ISLAND_INK,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -753,7 +753,10 @@ private fun CollapsedStrollingIslandContent(
                 isSleeping -> {
                     PulsingStatusDot(color = Color(0xFF8FB4FF), clockState = ambientClockState, reduceMotion = reduceMotion, dimFactor = 0.6f)
                     Text(
-                        text = "${petState.skin.shortNameZh} · 静息 zZ",
+                        text = ai.sol.next.i18n.solTr(
+                            "${petState.skin.shortNameZh} · 静息 zZ",
+                            "${ai.sol.next.i18n.SolLabels.show(petState.skin.shortNameZh)} · Resting zZ",
+                        ),
                         color = ISLAND_INK_SUB,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,

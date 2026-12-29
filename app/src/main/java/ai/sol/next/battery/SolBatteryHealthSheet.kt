@@ -8,6 +8,8 @@ package ai.sol.next.battery
 import ai.sol.next.SolNextApp
 import ai.sol.next.canvas.orbit.OrbitPalette
 import ai.sol.next.canvas.orbit.rememberOrbitPalette
+import ai.sol.next.i18n.SolLabels
+import ai.sol.next.i18n.solTr
 import ai.sol.next.ui.theme.SolType
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -309,7 +311,10 @@ private fun BatteryHeroCenterpieceCard(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "${snap.healthScore} 分 · ${snap.healthGrade.substringBefore(" ")}",
+                        text = solTr(
+                            "${snap.healthScore} 分 · ${snap.healthGrade.substringBefore(" ")}",
+                            "${snap.healthScore} pts · ${SolLabels.show(snap.healthGrade.substringBefore(" "))}",
+                        ),
                         style = SolType.Caption.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Normal),
                         color = palette.ink3,
                         maxLines = 1,
@@ -519,7 +524,11 @@ private fun LivePowerSparklineCard(
                     color = palette.ink,
                 )
                 Text(
-                    text = if (sessionPeakWatts >= 0.1f) "峰值 ${formatOneDec(sessionPeakWatts)} W" else "每 2 秒采样",
+                    text = if (sessionPeakWatts >= 0.1f) {
+                        solTr("峰值 ${formatOneDec(sessionPeakWatts)} W", "Peak ${formatOneDec(sessionPeakWatts)} W")
+                    } else {
+                        solTr("每 2 秒采样", "Sampled every 2s")
+                    },
                     style = SolType.Caption.copy(fontSize = 13.sp),
                     color = palette.ink3,
                 )
@@ -552,12 +561,12 @@ private fun LivePowerSparklineCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "最高 ${formatOneDec(rawMax)} W",
+                        text = solTr("最高 ${formatOneDec(rawMax)} W", "Max ${formatOneDec(rawMax)} W"),
                         style = SolType.Caption.copy(fontSize = 12.5.sp),
                         color = palette.ink3,
                     )
                     Text(
-                        text = "最低 ${formatOneDec(rawMin)} W",
+                        text = solTr("最低 ${formatOneDec(rawMin)} W", "Min ${formatOneDec(rawMin)} W"),
                         style = SolType.Caption.copy(fontSize = 12.5.sp),
                         color = palette.ink3,
                     )
@@ -648,14 +657,14 @@ private fun LivePowerSparklineCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "近 ${history.size} 次硬件采样",
+                        text = solTr("近 ${history.size} 次硬件采样", "Last ${history.size} hardware samples"),
                         style = SolType.Caption.copy(fontSize = 12.5.sp),
                         color = palette.ink3,
                     )
                     val curTemp = history.lastOrNull()?.temperatureC ?: 0f
                     if (curTemp > 0f) {
                         Text(
-                            text = "实时温度 ${formatOneDec(curTemp)} °C",
+                            text = solTr("实时温度 ${formatOneDec(curTemp)} °C", "Temp ${formatOneDec(curTemp)} °C"),
                             style = SolType.Caption.copy(fontSize = 12.5.sp),
                             color = palette.ink3,
                         )
@@ -1004,7 +1013,7 @@ private fun ProtectionSettingsCard(
                         )
                     }
                     Text(
-                        text = if (snap.healthPercent > 0) "${snap.healthPercent}%" else "待校准",
+                        text = if (snap.healthPercent > 0) "${snap.healthPercent}%" else solTr("待校准", "Calibrating"),
                         style = SolType.BodyStrong.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                         color = if (snap.healthPercent >= 85) palette.green else palette.ink,
                     )
@@ -1073,7 +1082,7 @@ private fun ThirtyDayHealthTrendCard(
                     color = palette.ink,
                 )
                 Text(
-                    text = "已记录 ${dailyTrend.size} 天",
+                    text = solTr("已记录 ${dailyTrend.size} 天", "${dailyTrend.size} days recorded"),
                     style = SolType.Caption.copy(fontSize = 13.sp),
                     color = palette.ink3,
                 )
@@ -1156,7 +1165,10 @@ private fun ThirtyDayHealthTrendCard(
                         color = palette.ink3,
                     )
                     Text(
-                        text = "峰值 ${formatOneDec(peakTemp30d)}°C · ${formatOneDec(peakWatts30d)}W",
+                        text = solTr(
+                            "峰值 ${formatOneDec(peakTemp30d)}°C · ${formatOneDec(peakWatts30d)}W",
+                            "Peak ${formatOneDec(peakTemp30d)}°C · ${formatOneDec(peakWatts30d)}W",
+                        ),
                         style = SolType.Caption.copy(fontSize = 12.5.sp),
                         color = palette.ink2,
                     )

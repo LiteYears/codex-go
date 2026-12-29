@@ -8,6 +8,8 @@ package ai.sol.next.office
 import ai.sol.next.SolNextApp
 import ai.sol.next.canvas.orbit.OrbitPalette
 import ai.sol.next.canvas.orbit.rememberOrbitPalette
+import ai.sol.next.i18n.SolLabels
+import ai.sol.next.i18n.solTr
 import ai.sol.next.ui.theme.SolShapes
 import ai.sol.next.ui.theme.SolType
 import android.content.Context
@@ -1790,7 +1792,7 @@ private fun WriterTabCanvas(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "${stats.wordCount} 字 · ${stats.lineCount} 行",
+                    text = solTr("${stats.wordCount} 字 · ${stats.lineCount} 行", "${stats.wordCount} words · ${stats.lineCount} lines"),
                     fontSize = 12.sp,
                     color = palette.ink3,
                 )
@@ -1800,7 +1802,7 @@ private fun WriterTabCanvas(
                 ) {
                     if (savedCount > 0) {
                         Text(
-                            text = "文档库 ($savedCount)",
+                            text = solTr("文档库 ($savedCount)", "Library ($savedCount)"),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = palette.ink2,
@@ -3089,7 +3091,7 @@ private fun SlidesTabCanvas(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = activeSlide.title.ifBlank { "未命名幻灯片" },
+                        text = activeSlide.title.ifBlank { solTr("未命名幻灯片", "Untitled slide") },
                         fontSize = if (activeIndex == 0) 18.sp else 16.sp,
                         lineHeight = 23.sp,
                         fontWeight = FontWeight.Bold,
@@ -3138,7 +3140,7 @@ private fun SlidesTabCanvas(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = deckTitle.ifBlank { "Sol 演示文稿" },
+                    text = deckTitle.ifBlank { solTr("Sol 演示文稿", "Sol Presentation") },
                     fontSize = 11.5.sp,
                     color = themeFooter,
                     maxLines = 1,
@@ -3192,7 +3194,7 @@ private fun SlidesTabCanvas(
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = slide.title.ifBlank { "第 ${idx + 1} 页" },
+                            text = slide.title.ifBlank { solTr("第 ${idx + 1} 页", "Slide ${idx + 1}") },
                             fontSize = 11.sp,
                             lineHeight = 13.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -3318,7 +3320,7 @@ private fun SlidesTabCanvas(
                 Box(modifier = Modifier.weight(1f)) {
                     if (activeSlide.title.isEmpty()) {
                         Text(
-                            text = "第 ${activeIndex + 1} 页标题",
+                            text = solTr("第 ${activeIndex + 1} 页标题", "Slide ${activeIndex + 1} title"),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.ink3.copy(alpha = 0.55f),
@@ -3563,7 +3565,7 @@ private fun PdfAndLibraryOverlayContent(
         ) {
             if (activePdf != null && pageCount > 0) {
                 Text(
-                    text = "第 ${safePage + 1} / $pageCount 页",
+                    text = solTr("第 ${safePage + 1} / $pageCount 页", "Page ${safePage + 1} / $pageCount"),
                     fontSize = 12.5.sp,
                     color = palette.ink3,
                 )
@@ -3606,7 +3608,7 @@ private fun PdfAndLibraryOverlayContent(
                 val pdfOpenError = currentPdfHandle?.openError
                 if (pdfOpenError != null) {
                     Text(
-                        text = "无法渲染该 PDF：$pdfOpenError",
+                        text = solTr("无法渲染该 PDF：$pdfOpenError", "Unable to render PDF: ${SolLabels.show(pdfOpenError)}"),
                         fontSize = 13.sp,
                         color = palette.red,
                     )
@@ -3680,7 +3682,7 @@ private fun PdfAndLibraryOverlayContent(
     // Recent Documents List
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            text = "本地文档库（${savedDocs.size}）",
+            text = solTr("本地文档库（${savedDocs.size}）", "Local Library (${savedDocs.size})"),
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             color = palette.ink,

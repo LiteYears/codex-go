@@ -720,11 +720,11 @@ private fun AcousticTuningTab(
                             color = palette.ink,
                         )
                         Text(
-                            text = if (btState.eqAvailable) {
+                            text = ai.sol.next.i18n.solTr(if (btState.eqAvailable) {
                                 "系统全局 AudioFX 均衡器已接管"
                             } else {
                                 "当前系统限制全局硬件 EQ（仅记录偏好，未写入蓝牙硬件）"
-                            },
+                            }),
                             style = SolType.Caption.copy(fontSize = 13.sp),
                             color = palette.ink3,
                         )
@@ -858,7 +858,10 @@ private fun AcousticTuningTab(
                             color = palette.ink,
                         )
                         Text(
-                            text = "$balLabel · 仅作用于本页试听与校准音（系统全局平衡请至无障碍设置）",
+                            text = ai.sol.next.i18n.solTr(
+                                "$balLabel · 仅作用于本页试听与校准音（系统全局平衡请至无障碍设置）",
+                                "${ai.sol.next.i18n.SolLabels.show(balLabel)} · Preview & calibration audio only (system balance in Accessibility)",
+                            ),
                             style = SolType.Caption.copy(fontSize = 12.5.sp),
                             color = if (bal == 0f) palette.ink3 else palette.blue,
                         )
@@ -1230,7 +1233,7 @@ private fun MicAndSyncTab(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         Text(
-                            text = if (btState.micTestRunning) "停止" else "开始测试",
+                            text = ai.sol.next.i18n.solTr(if (btState.micTestRunning) "停止" else "开始测试"),
                             style = SolType.Caption.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                             maxLines = 1,
                         )
@@ -1248,7 +1251,7 @@ private fun MicAndSyncTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = if (btState.micTestRunning) "正在聆听收音波形（4 秒后自动结束）" else "轻点开始测试并自然说一句话",
+                        text = ai.sol.next.i18n.solTr(if (btState.micTestRunning) "正在聆听收音波形（4 秒后自动结束）" else "轻点开始测试并自然说一句话"),
                         style = SolType.Caption.copy(fontSize = 13.sp),
                         color = palette.ink3,
                     )
@@ -1303,7 +1306,7 @@ private fun MicAndSyncTab(
                             color = palette.ink,
                         )
                         Text(
-                            text = if (wakeRunning) "喊「${rtCfg.wakePhrase}」即可免提激活" else "离线低功耗待命，戴耳机轻声呼唤",
+                            text = ai.sol.next.i18n.solTr(if (wakeRunning) "喊「${rtCfg.wakePhrase}」即可免提激活" else "离线低功耗待命，戴耳机轻声呼唤"),
                             style = SolType.Caption.copy(fontSize = 13.sp),
                             color = if (wakeRunning) palette.green else palette.ink3,
                             maxLines = 1,
@@ -1541,11 +1544,11 @@ private fun AudioSyncPulseCard(
             }
 
             Text(
-                text = if (running) {
+                text = ai.sol.next.i18n.solTr(if (running) {
                     "第 $beatCount / 12 拍 · 对比闪环与耳机节拍声是否同步"
                 } else {
                     "每秒同步发出节拍音与闪环，直观判断蓝牙音画延迟"
-                },
+                }),
                 style = SolType.Caption.copy(fontSize = 13.sp, lineHeight = 19.sp),
                 color = if (running) palette.blue else palette.ink3,
                 textAlign = TextAlign.Center,
@@ -1563,7 +1566,7 @@ private fun AudioSyncPulseCard(
                 ),
             ) {
                 Text(
-                    text = if (running) "停止校准脉冲" else "启动 1 Hz 校准脉冲",
+                    text = ai.sol.next.i18n.solTr(if (running) "停止校准脉冲" else "启动 1 Hz 校准脉冲"),
                     style = SolType.BodyStrong.copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
                 )
@@ -1630,7 +1633,7 @@ private fun DevicesAndFinderTab(
                     ),
                 ) {
                     Text(
-                        text = if (btState.finderTonePlaying) "停止提示音" else "播放找耳机提示音",
+                        text = ai.sol.next.i18n.solTr(if (btState.finderTonePlaying) "停止提示音" else "播放找耳机提示音"),
                         style = SolType.BodyStrong.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                     )
@@ -1739,11 +1742,11 @@ private fun DevicesAndFinderTab(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = if (!btState.bluetoothEnabled) {
+                            text = ai.sol.next.i18n.solTr(if (!btState.bluetoothEnabled) {
                                 "手机蓝牙当前未开启"
                             } else {
                                 "暂未发现已配对的蓝牙音频设备"
-                            },
+                            }),
                             style = SolType.Caption.copy(fontSize = 13.sp),
                             color = palette.ink3,
                             textAlign = TextAlign.Center,
@@ -1861,7 +1864,7 @@ private fun PairedDeviceCleanRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = if (device.connected) "已连接" else "未连接",
+                text = ai.sol.next.i18n.solTr(if (device.connected) "已连接" else "未连接"),
                 style = SolType.Caption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                 color = if (device.connected) palette.green else palette.ink3,
                 maxLines = 1,

@@ -8,4 +8,7 @@
     <string name="widget_label">codex go 语音伙伴</string>
     <string name="device_admin_label">Codex Go · 锁屏</string>
     <string name="device_admin_desc">允许 Codex Go 在你要求时锁屏。此项可跳过，卸载前需先在设备管理应用中停用。</string>
+    <string name="widget_next_sub">轻触说话 · 你的 AI 行动伙伴</string>
+    <string name="widget_next_talk">说话 ›</string>
+    <string name="skydive_widget_desc">codex go 实时语音操控</string>
 </resources>

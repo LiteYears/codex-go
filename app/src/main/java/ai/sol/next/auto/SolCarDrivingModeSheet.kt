@@ -8,6 +8,8 @@ package ai.sol.next.auto
 import ai.sol.next.SolNextApp
 import ai.sol.next.canvas.orbit.OrbitPalette
 import ai.sol.next.canvas.orbit.rememberOrbitPalette
+import ai.sol.next.i18n.SolLabels
+import ai.sol.next.i18n.solTr
 import ai.sol.next.map.SolOpenMapEngine
 import ai.sol.next.os.SolAudioDeviceDetector
 import ai.sol.next.ui.graphics.SolLiquidAuraBackdrop
@@ -579,7 +581,7 @@ private fun DrivingDashboardTab(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = if (voiceState.active) "停止" else "全屏",
+                            text = if (voiceState.active) solTr("停止", "Stop") else solTr("全屏", "Fullscreen"),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (voiceState.active) palette.red else palette.ink,
@@ -612,7 +614,10 @@ private fun DrivingDashboardTab(
                     }
                     Text(
                         text = latestAiReply.ifBlank {
-                            "可直接说“导航去公司”、“放点轻音乐”或“播报今日安排”"
+                            solTr(
+                                "可直接说“导航去公司”、“放点轻音乐”或“播报今日安排”",
+                                "Try saying \"Navigate to work\", \"Play soft music\", or \"Read today's schedule\"",
+                            )
                         },
                         style = SolType.BodyStrong.copy(
                             fontSize = 17.sp,
@@ -933,7 +938,7 @@ private fun DrivingDashboardTab(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = mediaState.currentAudio?.title ?: "车载媒体待命",
+                        text = mediaState.currentAudio?.title ?: solTr("车载媒体待命", "Car media ready"),
                         style = SolType.Title.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
                         color = palette.ink,
                         maxLines = 1,
@@ -941,8 +946,11 @@ private fun DrivingDashboardTab(
                     )
                     Text(
                         text = mediaState.currentAudio?.let {
-                            "${it.artistOrSource} · ${if (mediaState.isAudioPlaying) "播放中" else "已暂停"}"
-                        } ?: "点击播放内置无损电台与开源曲库",
+                            solTr(
+                                "${it.artistOrSource} · ${if (mediaState.isAudioPlaying) "播放中" else "已暂停"}",
+                                "${it.artistOrSource} · ${if (mediaState.isAudioPlaying) "Playing" else "Paused"}",
+                            )
+                        } ?: solTr("点击播放内置无损电台与开源曲库", "Tap to play lossless radio & open library"),
                         style = SolType.Caption.copy(fontSize = 13.5.sp),
                         color = palette.ink2,
                         maxLines = 1,
@@ -991,7 +999,7 @@ private fun DrivingDashboardTab(
                             size = 20.dp,
                         )
                         Text(
-                            text = if (mediaState.isAudioPlaying) "暂停" else "播放",
+                            text = if (mediaState.isAudioPlaying) solTr("暂停", "Pause") else solTr("播放", "Play"),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -1058,7 +1066,7 @@ private fun DrivingDashboardTab(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "音频路由 · $audioRouteLabel",
+                        text = solTr("音频路由 · $audioRouteLabel", "Audio route · ${SolLabels.show(audioRouteLabel)}"),
                         style = SolType.Caption.copy(fontSize = 12.5.sp),
                         color = palette.ink3,
                         maxLines = 1,
@@ -1169,7 +1177,7 @@ private fun MultiProtocolProjectionTab(
             }
 
             Text(
-                text = autoCarState.statusMessage,
+                text = ai.sol.next.i18n.SolLabels.show(autoCarState.statusMessage),
                 style = SolType.Caption.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                 color = palette.ink2,
             )
@@ -1216,7 +1224,10 @@ private fun MultiProtocolProjectionTab(
             )
             if (autoCarState.lastVoiceCommand.isNotBlank()) {
                 Text(
-                    text = "最近车机语音调用：${autoCarState.lastVoiceCommand}",
+                    text = solTr(
+                        "最近车机语音调用：${autoCarState.lastVoiceCommand}",
+                        "Last car voice command: ${SolLabels.show(autoCarState.lastVoiceCommand)}",
+                    ),
                     style = SolType.Caption.copy(fontSize = 11.5.sp),
                     color = palette.green,
                     maxLines = 1,
@@ -1259,7 +1270,7 @@ private fun MultiProtocolProjectionTab(
                             maxLines = 1,
                         )
                         Text(
-                            text = "端口 ${webCockpitState.port} · 免装车机端",
+                            text = solTr("端口 ${webCockpitState.port} · 免装车机端", "Port ${webCockpitState.port} · No car app needed"),
                             style = SolType.Caption.copy(fontSize = 13.sp),
                             color = palette.ink2,
                             maxLines = 1,
@@ -1316,7 +1327,12 @@ private fun MultiProtocolProjectionTab(
                             maxLines = 1,
                         )
                         Text(
-                            text = webCockpitState.primaryUrl.ifBlank { "未检测到局域网/热点 IP · 请开启手机热点或连同一 Wi-Fi 后点下方「重新探测」" },
+                            text = webCockpitState.primaryUrl.ifBlank {
+                                solTr(
+                                    "未检测到局域网/热点 IP · 请开启手机热点或连同一 Wi-Fi 后点下方「重新探测」",
+                                    "No LAN/hotspot IP detected · Enable hotspot or join the same Wi-Fi, then tap Re-detect",
+                                )
+                            },
                             style = SolType.Caption.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
                             color = if (webCockpitState.primaryUrl.isNotBlank()) palette.ink else palette.amber,
                             maxLines = 2,
@@ -1324,7 +1340,10 @@ private fun MultiProtocolProjectionTab(
                         )
                         if (webCockpitState.lastClientAction.isNotBlank()) {
                             Text(
-                                text = "最近操作 · ${webCockpitState.lastClientAction}",
+                                text = solTr(
+                                    "最近操作 · ${webCockpitState.lastClientAction}",
+                                    "Last action · ${SolLabels.show(webCockpitState.lastClientAction)}",
+                                ),
                                 style = SolType.Micro.copy(fontSize = 11.5.sp),
                                 color = palette.blue,
                                 maxLines = 1,
@@ -1378,7 +1397,7 @@ private fun MultiProtocolProjectionTab(
                         .heightIn(min = 56.dp),
                 ) {
                     Text(
-                        text = if (webCockpitState.running) "停止投屏服务" else "开启无线投屏",
+                        text = if (webCockpitState.running) solTr("停止投屏服务", "Stop casting") else solTr("开启无线投屏", "Start wireless cast"),
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -1390,7 +1409,7 @@ private fun MultiProtocolProjectionTab(
                         onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                             cm?.setPrimaryClip(ClipData.newPlainText("Sol Car Cockpit URL", webCockpitState.primaryUrl))
-                            onStatusTip("已复制投屏地址：${webCockpitState.primaryUrl}")
+                            onStatusTip(SolLabels.tr("已复制投屏地址：${webCockpitState.primaryUrl}", "Copied cast URL: ${webCockpitState.primaryUrl}"))
                         },
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier
@@ -1532,9 +1551,9 @@ private fun MultiProtocolProjectionTab(
                 ) {
                     Text(
                         text = when {
-                            externalDisplayState.projecting -> "停止副屏投射"
-                            hasExternal -> "一键直投副屏"
-                            else -> "检测并启动直投"
+                            externalDisplayState.projecting -> solTr("停止副屏投射", "Stop screen cast")
+                            hasExternal -> solTr("一键直投副屏", "Cast to display")
+                            else -> solTr("检测并启动直投", "Detect & cast")
                         },
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -1596,9 +1615,9 @@ private fun MultiProtocolProjectionTab(
                 }
                 CarLiveStatusBadge(
                     label = when {
-                        inCarUiMode -> "已连接"
-                        androidAutoItem?.available == true -> "已就绪"
-                        else -> "未安装"
+                        inCarUiMode -> solTr("已连接", "Connected")
+                        androidAutoItem?.available == true -> solTr("已就绪", "Ready")
+                        else -> solTr("未安装", "Not installed")
                     },
                     active = inCarUiMode || androidAutoItem?.available == true,
                     palette = palette,
@@ -1606,8 +1625,9 @@ private fun MultiProtocolProjectionTab(
             }
 
             Text(
-                text = androidAutoItem?.statusText
-                    ?: if (inCarUiMode) "已连接车机屏幕 · 导航与媒体服务运行中" else "支持原生 Android Auto 仪表盘与方向盘语音键",
+                text = androidAutoItem?.statusText?.let { SolLabels.show(it) }
+                    ?: if (inCarUiMode) solTr("已连接车机屏幕 · 导航与媒体服务运行中", "Connected to car display · Navigation & media active")
+                    else solTr("支持原生 Android Auto 仪表盘与方向盘语音键", "Supports native Android Auto dashboard & voice button"),
                 style = SolType.Body.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 color = palette.ink2,
                 maxLines = 2,
@@ -1633,7 +1653,7 @@ private fun MultiProtocolProjectionTab(
                     .heightIn(min = 56.dp),
             ) {
                 Text(
-                    text = androidAutoItem?.primaryActionLabel ?: "打开 Android Auto 设置",
+                    text = androidAutoItem?.primaryActionLabel?.let { SolLabels.show(it) } ?: solTr("打开 Android Auto 设置", "Open Android Auto settings"),
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -1656,16 +1676,16 @@ private fun MultiProtocolProjectionTab(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TelemetryDotItem(
-                    label = "音频",
-                    value = audioRouteLabel,
+                    label = solTr("音频", "Audio"),
+                    value = SolLabels.show(audioRouteLabel),
                     ok = audioRoute != SolAudioDeviceDetector.OutputRoute.SPEAKER,
                     palette = palette,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(12.dp))
                 TelemetryDotItem(
-                    label = "麦克风",
-                    value = if (hasMicPermission) "已就绪" else "需授权",
+                    label = solTr("麦克风", "Mic"),
+                    value = if (hasMicPermission) solTr("已就绪", "Ready") else solTr("需授权", "Permission needed"),
                     ok = hasMicPermission,
                     palette = palette,
                 )
@@ -1731,7 +1751,10 @@ private fun MultiProtocolProjectionTab(
                     color = palette.ink,
                 )
                 Text(
-                    text = "Miracast · HiCar · CarWith · CarLife+ · Carlink（$secondaryReadyCount 项就绪）",
+                    text = solTr(
+                        "Miracast · HiCar · CarWith · CarLife+ · Carlink（$secondaryReadyCount 项就绪）",
+                        "Miracast · HiCar · CarWith · CarLife+ · Carlink ($secondaryReadyCount ready)",
+                    ),
                     style = SolType.Caption.copy(fontSize = 12.5.sp),
                     color = palette.ink3,
                     maxLines = 1,
@@ -1740,7 +1763,7 @@ private fun MultiProtocolProjectionTab(
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                text = if (showOtherProtocols) "收起" else "展开",
+                text = if (showOtherProtocols) solTr("收起", "Collapse") else solTr("展开", "Expand"),
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.blue,

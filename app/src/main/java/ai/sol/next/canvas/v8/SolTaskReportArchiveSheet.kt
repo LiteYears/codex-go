@@ -175,7 +175,10 @@ fun SolTaskReportArchiveSheet(
                         color = palette.ink,
                     )
                     Text(
-                        text = "共 ${reports.size} 份永久文档 · 支持自由选字、修改、导出与删除",
+                        text = ai.sol.next.i18n.solTr(
+                            "共 ${reports.size} 份永久文档 · 支持自由选字、修改、导出与删除",
+                            "${reports.size} saved docs · Select, edit, export & delete",
+                        ),
                         style = SolType.Micro.copy(fontSize = 11.5.sp),
                         color = palette.ink3,
                     )
@@ -277,7 +280,7 @@ fun SolTaskReportArchiveSheet(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = if (reports.isEmpty()) "暂无已归档的任务报告" else "未找到匹配「$searchQuery」的报告",
+                        text = ai.sol.next.i18n.solTr(if (reports.isEmpty()) "暂无已归档的任务报告" else "未找到匹配「$searchQuery」的报告"),
                         style = SolType.BodyStrong.copy(fontSize = 14.5.sp),
                         color = palette.ink,
                     )
@@ -326,7 +329,7 @@ fun SolTaskReportArchiveSheet(
                                         .padding(horizontal = 9.dp, vertical = 3.dp),
                                 ) {
                                     Text(
-                                        text = "第 ${rec.roundIndex} 轮",
+                                        text = ai.sol.next.i18n.solTr("第 ${rec.roundIndex} 轮", "Round ${rec.roundIndex}"),
                                         style = SolType.Micro.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                                         color = palette.onBlueContainer,
                                     )
@@ -337,7 +340,7 @@ fun SolTaskReportArchiveSheet(
                                     color = palette.ink3,
                                 )
                                 Text(
-                                    text = "${rec.reportText.length} 字",
+                                    text = ai.sol.next.i18n.solTr("${rec.reportText.length} 字", "${rec.reportText.length} chars"),
                                     style = SolType.Micro.copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
                                     color = palette.ink3,
                                 )
@@ -349,7 +352,7 @@ fun SolTaskReportArchiveSheet(
                                         .background(if (rec.partial) palette.amber else if (rec.verified) palette.green else palette.ink3),
                                 )
                                 Text(
-                                    text = if (expanded) "收起 ▴" else "全文 ▾",
+                                    text = ai.sol.next.i18n.solTr(if (expanded) "收起 ▴" else "全文 ▾"),
                                     style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                                     color = palette.blue,
                                 )
@@ -558,7 +561,7 @@ fun SolReportExportDialog(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "文档：「${reportTitle.take(40)}」",
+                text = ai.sol.next.i18n.solTr("文档：「${reportTitle.take(40)}」", "Doc: \"${reportTitle.take(40)}\""),
                 style = SolType.Micro.copy(fontSize = 12.sp),
                 color = palette.ink2,
                 maxLines = 1,

@@ -101,10 +101,10 @@ internal fun SolParisHome(
                                 val tile=Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(onClick=item.action)
                                 if(narrow)Row(tile.heightIn(min=48.dp).padding(end=4.dp),verticalAlignment=Alignment.CenterVertically) {
                                     badge();Spacer(Modifier.width(7.dp))
-                                    Text(item.title,color=p.ink,fontWeight=FontWeight.Medium,fontSize=13.sp,lineHeight=17.sp)
+                                    Text(ai.sol.next.i18n.solTr(item.title),color=p.ink,fontWeight=FontWeight.Medium,fontSize=13.sp,lineHeight=17.sp)
                                 } else Column(tile.padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                                     badge();Spacer(Modifier.height(7.dp))
-                                    Text(item.title,color=p.ink,fontWeight=FontWeight.Medium,fontSize=13.sp,lineHeight=17.sp,textAlign=TextAlign.Center)
+                                    Text(ai.sol.next.i18n.solTr(item.title),color=p.ink,fontWeight=FontWeight.Medium,fontSize=13.sp,lineHeight=17.sp,textAlign=TextAlign.Center)
                                 }
                             }
                         }
@@ -135,7 +135,7 @@ internal fun SolParisHome(
                     Row(Modifier.fillMaxWidth().clickable { onPrompt(example.prompt) }.heightIn(min=50.dp).padding(vertical=11.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         OrbitIcon(example.icon,p.blue,17.dp)
-                        Text(example.title,Modifier.weight(1f),color=p.ink,fontSize=15.sp,lineHeight=21.sp)
+                        Text(ai.sol.next.i18n.solTr(example.title),Modifier.weight(1f),color=p.ink,fontSize=15.sp,lineHeight=21.sp)
                         OrbitIcon(OrbitIconKind.CHEVRON_RIGHT,p.ink3,14.dp)
                     }
                 }

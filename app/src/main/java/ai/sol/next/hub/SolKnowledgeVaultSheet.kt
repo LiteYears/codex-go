@@ -293,7 +293,10 @@ fun SolKnowledgeVaultSheet(
                         color = palette.ink,
                     )
                     Text(
-                        text = "瞬时调用个人技能与 ${allPatterns.size} 套自研专业模板",
+                        text = ai.sol.next.i18n.solTr(
+                            "瞬时调用个人技能与 ${allPatterns.size} 套自研专业模板",
+                            "Instant access to skills & ${allPatterns.size} built-in templates",
+                        ),
                         style = SolType.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp),
                         color = palette.ink2,
                         maxLines = 1,
@@ -327,7 +330,7 @@ fun SolKnowledgeVaultSheet(
                             size = 14.dp,
                         )
                         Text(
-                            text = if (activeTab == 0 && captureOpen) "收起" else "收录",
+                            text = ai.sol.next.i18n.solTr(if (activeTab == 0 && captureOpen) "收起" else "收录"),
                             style = SolType.Label.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                             color = if (activeTab == 0 && captureOpen) palette.ink2 else palette.onBlueContainer,
                             maxLines = 1,
@@ -568,11 +571,11 @@ fun SolKnowledgeVaultSheet(
                                 size = 16.dp,
                             )
                             Text(
-                                text = if (patternInputDraft.isNotBlank()) {
+                                text = ai.sol.next.i18n.solTr(if (patternInputDraft.isNotBlank()) {
                                     "已附带参考素材 · ${patternInputDraft.length} 字"
                                 } else {
                                     "附带待处理素材（可选）"
-                                },
+                                }),
                                 style = SolType.Caption.copy(
                                     fontSize = 13.sp,
                                     fontWeight = if (patternInputDraft.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
@@ -902,7 +905,7 @@ private fun PromptPatternCard(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
-                    text = if (hasAttachedMaterial) "套用" else "使用",
+                    text = ai.sol.next.i18n.solTr(if (hasAttachedMaterial) "套用" else "使用"),
                     style = SolType.Label.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                     color = palette.onBlueContainer,
                     maxLines = 1,

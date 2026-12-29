@@ -5,6 +5,7 @@
 
 package ai.sol.next.canvas.orbit
 
+import ai.sol.next.i18n.solTr
 import ai.sol.next.SolNextApp
 import ai.sol.next.calls.CallDirection
 import ai.sol.next.calls.CallPhase
@@ -167,7 +168,7 @@ fun SolOrbitAgentsScreen(
     ) {
         OrbitSubPageTopBar(
             palette = palette,
-            title = "智能体管理器",
+            title = solTr("智能体管理器", "Agent Manager"),
             onBack = onBack,
             trailing = {
                 TextButton(onClick = { createOpen = true }) {
@@ -187,7 +188,7 @@ fun SolOrbitAgentsScreen(
                 FilterChip(
                     selected = category == cat,
                     onClick = { category = cat },
-                    label = { Text(cat) },
+                    label = { Text(solTr(cat)) },
                 )
             }
         }
@@ -212,7 +213,7 @@ fun SolOrbitAgentsScreen(
                         ) {
                             OrbitIcon(OrbitIconKind.GEM, palette.blue, 26.dp)
                             Text(
-                                text = if (category == "我的") "还没有自定义智能体" else "该分类下暂无智能体",
+                                text = if (category == "我的") solTr("还没有自定义智能体", "No custom agents yet") else solTr("该分类下暂无智能体", "No agents in this category"),
                                 style = SolType.BodyStrong.copy(fontSize = 15.5.sp),
                                 color = palette.ink,
                             )
@@ -334,7 +335,7 @@ fun SolOrbitAgentsScreen(
                     }
                     Column(Modifier.weight(1f)) {
                         Text(ag.name, style = SolType.Title.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium), color = palette.ink)
-                        Text(ag.subtitle, style = SolType.Micro.copy(fontSize = 12.5.sp), color = palette.ink3)
+                        Text(solTr(ag.subtitle), style = SolType.Micro.copy(fontSize = 12.5.sp), color = palette.ink3)
                     }
                 }
                 Surface(
@@ -396,7 +397,7 @@ fun SolOrbitAgentsScreen(
                 OutlinedTextField(
                     value = customPrompt,
                     onValueChange = { customPrompt = it },
-                    label = { Text("向「${ag.name}」提问或布置任务") },
+                    label = { Text(solTr("向「${ag.name}」提问或布置任务", "Ask or assign a task to ${ag.name}")) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -589,7 +590,10 @@ fun SolOrbitMemoryScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "✓ 已实时接入「对话」与「虚拟屏任务」提示词 · 共 ${facts.size} 条本地 AES-256 加密偏好 + ${titans.size} 条自动沉淀记忆（点击任意条目可编辑）",
+                        text = solTr(
+                            "✓ 已实时接入「对话」与「虚拟屏任务」提示词 · 共 ${facts.size} 条本地 AES-256 加密偏好 + ${titans.size} 条自动沉淀记忆（点击任意条目可编辑）",
+                            "✓ Synced to Chat & Virtual Screen prompts · ${facts.size} AES-256 encrypted preferences + ${titans.size} auto memories (tap any item to edit)",
+                        ),
                         style = SolType.Micro.copy(fontSize = 12.5.sp, lineHeight = 18.5.sp),
                         color = palette.green,
                         modifier = Modifier.padding(14.dp),
@@ -630,7 +634,7 @@ fun SolOrbitMemoryScreen(
                         OrbitIcon(OrbitIconKind.GRID_LIBRARY, palette.blue, 20.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(ai.sol.next.i18n.SolLabels.show("永久报告与文档库"), style = SolType.BodyStrong.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold), color = palette.ink)
-                            Text("已归档 ${reports.size} 份任务报告 · 点击查看与导出", style = SolType.Micro.copy(fontSize = 13.sp), color = palette.ink3)
+                            Text(solTr("已归档 ${reports.size} 份任务报告 · 点击查看与导出", "${reports.size} archived task reports · Tap to view & export"), style = SolType.Micro.copy(fontSize = 13.sp), color = palette.ink3)
                         }
                         OrbitIcon(OrbitIconKind.CHEVRON_RIGHT, palette.ink3, 16.dp)
                     }
@@ -640,8 +644,8 @@ fun SolOrbitMemoryScreen(
             if (filteredFacts.isEmpty() && filteredTitans.isEmpty()) {
                 item(key = "mem_empty") {
                     Text(
-                        text = if (searchQuery.isNotBlank()) "未找到包含「$searchQuery」的记忆条目。"
-                        else "还没有手动保存的信息。点右上角「+ 添加」，例如「我喜欢简洁分点回复」或「默认用高德地图导航」。",
+                        text = ai.sol.next.i18n.solTr(if (searchQuery.isNotBlank()) "未找到包含「$searchQuery」的记忆条目。"
+                        else "还没有手动保存的信息。点右上角「+ 添加」，例如「我喜欢简洁分点回复」或「默认用高德地图导航」。"),
                         style = SolType.Body.copy(fontSize = 14.sp, lineHeight = 21.sp),
                         color = palette.ink3,
                         modifier = Modifier.padding(vertical = 24.dp),
@@ -693,7 +697,7 @@ fun SolOrbitMemoryScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("自动记忆 · ${m.topic.ifBlank { m.category }}", style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold), color = palette.ink3)
+                            Text(solTr("自动记忆 · ${m.topic.ifBlank { m.category }}", "Auto memory · ${m.topic.ifBlank { m.category }}"), style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold), color = palette.ink3)
                             Text(m.content, style = SolType.Body.copy(fontSize = 14.sp, lineHeight = 20.sp), color = palette.ink)
                         }
                     }
@@ -902,7 +906,7 @@ fun SolOrbitScheduledScreen(
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(ai.sol.next.i18n.SolLabels.show("正在虚拟屏执行中"), style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = palette.onBlueContainer)
-                            Text(liveTurn.intentText.ifBlank { "执行任务中…" }, style = SolType.BodyStrong.copy(fontSize = 15.5.sp), color = palette.onBlueContainer)
+                            Text(liveTurn.intentText.ifBlank { solTr("执行任务中…", "Running task…") }, style = SolType.BodyStrong.copy(fontSize = 15.5.sp), color = palette.onBlueContainer)
                             LinearProgressIndicator(
                                 color = palette.blue,
                                 trackColor = palette.surface,
@@ -915,7 +919,7 @@ fun SolOrbitScheduledScreen(
 
             item(key = "sec_routines") {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("长期自主目标与定时自动化 (${routines.size})", style = SolType.Micro.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = palette.ink2)
+                    Text(solTr("长期自主目标与定时自动化 (${routines.size})", "Autonomous Goals & Routines (${routines.size})"), style = SolType.Micro.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = palette.ink2)
                     Text(ai.sol.next.i18n.SolLabels.show("支持数年不间断自愈守护 + 滚动压缩记忆，绝不因重启或上下文膨胀而中断"), style = SolType.Micro.copy(fontSize = 11.5.sp), color = palette.ink3)
                 }
             }
@@ -996,7 +1000,7 @@ fun SolOrbitScheduledScreen(
 
             if (centerTasks.isNotEmpty()) {
                 item(key = "sec_queue") {
-                    Text("任务队列 (${centerTasks.size})", style = SolType.Micro.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = palette.ink3)
+                    Text(solTr("任务队列 (${centerTasks.size})", "Task Queue (${centerTasks.size})"), style = SolType.Micro.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium), color = palette.ink3)
                 }
                 items(centerTasks, key = { "ct_${it.id}" }) { ct ->
                     Surface(
@@ -1139,12 +1143,12 @@ fun SolOrbitScheduledScreen(
                     },
                 ) {
                     Text(
-                        when {
+                        ai.sol.next.i18n.solTr(when {
                             createMode == "goal" -> "开启长期 Goal"
                             createMode == "routine" -> "保存定时"
                             runNow -> "立即执行"
                             else -> "加入队列"
-                        },
+                        }),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -1424,29 +1428,35 @@ fun SolOrbitPermissionsScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "⚡ 一键配置全部系统管理权限（${sysAudit.grantedCount}/${sysAudit.totalCount}）",
+                            text = solTr(
+                                "⚡ 一键配置全部系统管理权限（${sysAudit.grantedCount}/${sysAudit.totalCount}）",
+                                "⚡ Grant all system admin permissions (${sysAudit.grantedCount}/${sysAudit.totalCount})",
+                            ),
                             style = SolType.BodyStrong,
                             color = palette.ink,
                             modifier = Modifier.weight(1f),
                         )
                         if (oneTapCascade) {
                             TextButton(onClick = { oneTapCascade = false; feedback = "" }) {
-                                Text("停止引导", color = palette.blue, fontSize = 12.sp)
+                                Text(solTr("停止引导", "Stop guide"), color = palette.blue, fontSize = 12.sp)
                             }
                         }
                     }
                     Text(
-                        text = if (bgConnected || wirelessState.paired) {
+                        text = ai.sol.next.i18n.solTr(if (bgConnected || wirelessState.paired) {
                             "无线调试助手就绪：一键自动授予全部运行时权限、WRITE_SECURE_SETTINGS、全盘文件(/sdcard)、修改系统设置、使用感知、勿扰管理、悬浮窗与无障碍。"
                         } else {
                             "点击一次自动串联跳转每项缺失权限（允许后返回自动进入下一项），彻底告别反复翻找系统菜单。"
-                        },
+                        }),
                         style = SolType.Micro,
                         color = palette.ink2,
                     )
                     if (sysAudit.hasWriteSecureSettings) {
                         Text(
-                            text = "✓ 已获得 WRITE_SECURE_SETTINGS（免 ADB 极速零动画与系统自愈已解锁）",
+                            text = solTr(
+                                "✓ 已获得 WRITE_SECURE_SETTINGS（免 ADB 极速零动画与系统自愈已解锁）",
+                                "✓ WRITE_SECURE_SETTINGS granted (ADB-free zero-animation & self-healing unlocked)",
+                            ),
                             style = SolType.Micro,
                             color = palette.green,
                         )
@@ -1465,12 +1475,12 @@ fun SolOrbitPermissionsScreen(
                         modifier = Modifier.fillMaxWidth().testTag("orbit-permissions-onetap-btn"),
                     ) {
                         Text(
-                            text = when {
+                            text = ai.sol.next.i18n.solTr(when {
                                 oneTapBusy -> "正在一键配置全部权限…"
                                 sysAudit.allGranted && micOk && callOk -> "✓ 全部权限已就绪（点此复查）"
                                 bgConnected || wirelessState.paired -> "⚡ 一键 1 秒批量授权全部底层权限"
                                 else -> "⚡ 一键串联配置全部系统管理权限"
-                            },
+                            }),
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
@@ -1568,7 +1578,7 @@ internal fun OrbitPermRow(
                 )
             }
             Text(
-                text = if (granted && !SolPermissionBootstrap.permissionsOnDemand()) "已开启" else action,
+                text = ai.sol.next.i18n.solTr(if (granted && !SolPermissionBootstrap.permissionsOnDemand()) "已开启" else action),
                 style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                 color = if (granted) palette.green else palette.onBlueContainer,
                 maxLines = 1,
@@ -1838,11 +1848,11 @@ fun SolOrbitAiCallScreen(
                                         color = palette.ink,
                                     )
                                     Text(
-                                        text = if (pipelineReady) {
+                                        text = ai.sol.next.i18n.solTr(if (pipelineReady) {
                                             "高清运营商音频通路已就绪 · 反诈护盾守护中 ✓"
                                         } else {
                                             callState.audioProbe.reason
-                                        },
+                                        }),
                                         style = SolType.Micro.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
                                         color = if (pipelineReady) palette.green else palette.ink2,
                                     )
@@ -1861,7 +1871,7 @@ fun SolOrbitAiCallScreen(
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text(
-                                        text = if (callState.setupBusy) "检测中…" else "通路自检",
+                                        text = ai.sol.next.i18n.solTr(if (callState.setupBusy) "检测中…" else "通路自检"),
                                         fontSize = 12.sp,
                                         maxLines = 1,
                                         softWrap = false,
@@ -1875,7 +1885,7 @@ fun SolOrbitAiCallScreen(
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text(
-                                        text = if (callState.phonePermissionsGranted) "权限 ✓" else "授权通话",
+                                        text = ai.sol.next.i18n.solTr(if (callState.phonePermissionsGranted) "权限 ✓" else "授权通话"),
                                         fontSize = 12.sp,
                                         maxLines = 1,
                                         softWrap = false,
@@ -1889,7 +1899,7 @@ fun SolOrbitAiCallScreen(
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text(
-                                        text = if (callState.helperConnected) "高清通道 ✓" else "配对音频",
+                                        text = ai.sol.next.i18n.solTr(if (callState.helperConnected) "高清通道 ✓" else "配对音频"),
                                         fontSize = 12.sp,
                                         maxLines = 1,
                                         softWrap = false,
@@ -1932,7 +1942,7 @@ fun SolOrbitAiCallScreen(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
-                                            text = if (callState.aiActive) "AI 实时全双工代答中" else localizedPhaseLabel,
+                                            text = ai.sol.next.i18n.solTr(if (callState.aiActive) "AI 实时全双工代答中" else localizedPhaseLabel),
                                             style = SolType.Micro.copy(fontSize = 12.5.sp),
                                             color = palette.blue,
                                         )
@@ -1965,7 +1975,10 @@ fun SolOrbitAiCallScreen(
                                             callState.liveTranscript.takeLast(8).forEach { line ->
                                                 val isAi = line.role.equals("ai", true) || line.role.equals("assistant", true)
                                                 Text(
-                                                    text = "${if (isAi) "Sol AI" else "对方"}：${line.text}",
+                                                    text = solTr(
+                                                        "${if (isAi) "Sol AI" else "对方"}：${line.text}",
+                                                        "${if (isAi) "Sol AI" else "Caller"}: ${line.text}",
+                                                    ),
                                                     style = SolType.Body.copy(fontSize = 13.5.sp, lineHeight = 19.sp),
                                                     color = if (isAi) palette.blue else palette.ink,
                                                 )
@@ -2048,20 +2061,20 @@ fun SolOrbitAiCallScreen(
                                             shape = SolShapes.Pill,
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                             modifier = Modifier.weight(1f),
-                                        ) { Text(if (micMuted) "已静音" else "静音", fontSize = 12.5.sp, maxLines = 1, softWrap = false) }
+                                        ) { Text(if (micMuted) solTr("已静音", "Muted") else solTr("静音", "Mute"), fontSize = 12.5.sp, maxLines = 1, softWrap = false) }
                                     }
                                     OutlinedButton(
                                         onClick = { app.calls.toggleSpeakerphone() },
                                         shape = SolShapes.Pill,
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                         modifier = Modifier.weight(1f),
-                                    ) { Text(if (callState.speakerOn) "免提中" else "免提", fontSize = 12.5.sp, maxLines = 1, softWrap = false) }
+                                    ) { Text(if (callState.speakerOn) solTr("免提中", "Speaker On") else solTr("免提", "Speaker"), fontSize = 12.5.sp, maxLines = 1, softWrap = false) }
                                     OutlinedButton(
                                         onClick = { dtmfOpen = !dtmfOpen },
                                         shape = SolShapes.Pill,
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                         modifier = Modifier.weight(1f),
-                                    ) { Text(if (dtmfOpen) "收起按键" else "拨号盘", fontSize = 12.5.sp, maxLines = 1, softWrap = false) }
+                                    ) { Text(if (dtmfOpen) solTr("收起按键", "Hide pad") else solTr("拨号盘", "Keypad"), fontSize = 12.5.sp, maxLines = 1, softWrap = false) }
                                 }
 
                                 // Collapsible DTMF IVR Keypad
@@ -2431,7 +2444,7 @@ fun SolOrbitAiCallScreen(
                                             selectedSimId = sim.id
                                             app.calls.settings.setDefaultOutgoingSimId(sim.id)
                                         },
-                                        label = { Text(sim.label, fontSize = 12.sp) },
+                                        label = { Text(solTr(sim.label), fontSize = 12.sp) },
                                     )
                                 }
                             }
@@ -2451,7 +2464,7 @@ fun SolOrbitAiCallScreen(
                             onClick = { advancedBriefOpen = !advancedBriefOpen },
                             modifier = Modifier.align(Alignment.Start),
                         ) {
-                            Text(if (advancedBriefOpen) "收起必问事项与约束 ▴" else "+ 补充必问事项 / 底线约束 ▾", fontSize = 13.sp)
+                            Text(if (advancedBriefOpen) solTr("收起必问事项与约束 ▴", "Hide questions & limits ▴") else solTr("+ 补充必问事项 / 底线约束 ▾", "+ Add questions & limits ▾"), fontSize = 13.sp)
                         }
                         AnimatedVisibility(visible = advancedBriefOpen) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2610,18 +2623,18 @@ fun SolOrbitAiCallScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
-                            Text("响铃几秒后自动接起（当前 ${cfg.autoAnswerDelaySeconds} 秒）", style = SolType.Micro.copy(fontSize = 12.sp), color = palette.ink3)
+                            Text(solTr("响铃几秒后自动接起（当前 ${cfg.autoAnswerDelaySeconds} 秒）", "Auto-answer ring delay (currently ${cfg.autoAnswerDelaySeconds}s)"), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.ink3)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(3, 5, 8, 12).forEach { sec ->
                                     FilterChip(
                                         selected = cfg.autoAnswerDelaySeconds == sec,
                                         onClick = { app.calls.settings.setAutoAnswerDelaySeconds(sec) },
-                                        label = { Text("${sec}秒", fontSize = 12.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
+                                        label = { Text(solTr("${sec}秒", "${sec}s"), fontSize = 12.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
                             }
-                            Text("单通最大时长（当前 ${cfg.maxCallSeconds / 60} 分钟）", style = SolType.Micro.copy(fontSize = 12.sp), color = palette.ink3)
+                            Text(solTr("单通最大时长（当前 ${cfg.maxCallSeconds / 60} 分钟）", "Max call duration (currently ${cfg.maxCallSeconds / 60} min)"), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.ink3)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(120 to "2分钟", 300 to "5分钟", 600 to "10分钟").forEach { (secs, lbl) ->
                                     FilterChip(
@@ -2711,8 +2724,8 @@ fun SolOrbitAiCallScreen(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = if (historySearch.isNotBlank()) "未找到匹配的通话记录。"
-                                else "暂无 AI 通话记录。开启「来电代接」或使用 AI 拨打电话后，这里会自动沉淀加密转写与结构化摘要。",
+                                text = ai.sol.next.i18n.solTr(if (historySearch.isNotBlank()) "未找到匹配的通话记录。"
+                                else "暂无 AI 通话记录。开启「来电代接」或使用 AI 拨打电话后，这里会自动沉淀加密转写与结构化摘要。"),
                                 style = SolType.Body.copy(fontSize = 14.sp, lineHeight = 21.sp),
                                 color = palette.ink3,
                                 modifier = Modifier.padding(16.dp),
@@ -2734,7 +2747,7 @@ fun SolOrbitAiCallScreen(
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text(
-                                                text = if (rec.direction == CallDirection.INCOMING) "来电代接" else "AI 拨出",
+                                                text = ai.sol.next.i18n.solTr(if (rec.direction == CallDirection.INCOMING) "来电代接" else "AI 拨出"),
                                                 style = SolType.Micro.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                                                 color = if (rec.direction == CallDirection.INCOMING) palette.green else palette.blue,
                                                 modifier = Modifier
@@ -2760,16 +2773,16 @@ fun SolOrbitAiCallScreen(
                                     val summary = rec.summary
                                     if (summary != null) {
                                         if (!summary.purpose.isNullOrBlank()) {
-                                            Text("目的：${summary.purpose}", style = SolType.Body.copy(fontSize = 13.5.sp), color = palette.ink)
+                                            Text(solTr("目的：${summary.purpose}", "Goal: ${summary.purpose}"), style = SolType.Body.copy(fontSize = 13.5.sp), color = palette.ink)
                                         }
                                         if (!summary.conclusion.isNullOrBlank()) {
-                                            Text("结论：${summary.conclusion}", style = SolType.BodyStrong.copy(fontSize = 13.5.sp), color = palette.blue)
+                                            Text(solTr("结论：${summary.conclusion}", "Outcome: ${summary.conclusion}"), style = SolType.BodyStrong.copy(fontSize = 13.5.sp), color = palette.blue)
                                         }
                                         summary.highlights.take(3).forEach { h ->
                                             Text("• $h", style = SolType.Micro.copy(fontSize = 12.5.sp), color = palette.ink2)
                                         }
                                         if (summary.actions.isNotEmpty()) {
-                                            Text("建议跟进：${summary.actions.joinToString("；")}", style = SolType.Micro.copy(fontSize = 12.sp), color = palette.green)
+                                            Text(solTr("建议跟进：${summary.actions.joinToString("；")}", "Follow-up: ${summary.actions.joinToString("; ")}"), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.green)
                                         }
                                     } else {
                                         Text(
@@ -2788,7 +2801,10 @@ fun SolOrbitAiCallScreen(
                                                 rec.transcript.take(24).forEach { line ->
                                                     val isAi = line.role.equals("ai", true) || line.role.equals("assistant", true)
                                                     Text(
-                                                        text = "${if (isAi) "Sol AI" else "对方"}：${line.text}",
+                                                        text = solTr(
+                                                            "${if (isAi) "Sol AI" else "对方"}：${line.text}",
+                                                            "${if (isAi) "Sol AI" else "Caller"}: ${line.text}",
+                                                        ),
                                                         style = SolType.Micro.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                                                         color = if (isAi) palette.blue else palette.ink,
                                                     )

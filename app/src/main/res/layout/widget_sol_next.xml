@@ -44,7 +44,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="轻触说话 · 你的 AI 行动伙伴"
+            android:text="@string/widget_next_sub"
             android:textColor="#5D6778"
             android:textSize="12sp" />
     </LinearLayout>
@@ -55,7 +55,7 @@
         android:background="@android:color/transparent"
         android:paddingStart="8dp"
         android:paddingEnd="2dp"
-        android:text="说话 ›"
+        android:text="@string/widget_next_talk"
         android:textColor="#3E78E0"
         android:textSize="12.5sp"
         android:textStyle="bold" />

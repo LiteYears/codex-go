@@ -8,6 +8,8 @@ package ai.sol.next.osapps
 import ai.sol.next.SolNextApp
 import ai.sol.next.canvas.orbit.OrbitPalette
 import ai.sol.next.canvas.orbit.rememberOrbitPalette
+import ai.sol.next.i18n.SolLabels
+import ai.sol.next.i18n.solTr
 import ai.sol.next.ui.graphics.SolAudioHarmonicShaderCanvas
 import ai.sol.next.ui.graphics.SolLiquidAuraBackdrop
 import ai.sol.next.ui.graphics.SolSpecularGlassCard
@@ -323,7 +325,7 @@ private fun EssentialSheetTopBar(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = activeApp?.labelZh ?: "实用工具",
+                    text = activeApp?.let { SolLabels.show(it.labelZh) } ?: solTr("实用工具", "Utilities"),
                     style = SolType.LargeTitle.copy(
                         fontSize = if (activeApp == null) 24.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
@@ -334,7 +336,7 @@ private fun EssentialSheetTopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = activeApp?.let { essentialToolSubtitle(it) } ?: "原生离线 · 8 项随身工具",
+                    text = activeApp?.let { SolLabels.show(essentialToolSubtitle(it)) } ?: solTr("原生离线 · 8 项随身工具", "Offline native · 8 everyday tools"),
                     style = SolType.Caption.copy(fontSize = 12.5.sp),
                     color = palette.ink3,
                     maxLines = 1,
@@ -555,7 +557,7 @@ private fun EssentialDialerPanel(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                text = if (rawNumber.isEmpty()) "输入号码" else formatPhoneNumber(rawNumber),
+                text = if (rawNumber.isEmpty()) solTr("输入号码", "Enter number") else formatPhoneNumber(rawNumber),
                 style = SolType.Display.copy(
                     fontSize = if (rawNumber.length > 14) 24.sp else 32.sp,
                     fontWeight = FontWeight.Bold,
@@ -1584,7 +1586,7 @@ private fun EssentialClockPanel(app: SolNextApp, palette: OrbitPalette) {
                                 .height(52.dp),
                         ) {
                             Text(
-                                text = if (swRunning) "暂停" else if (swDisplayMs > 0L) "继续" else "开始",
+                                text = if (swRunning) solTr("暂停", "Pause") else if (swDisplayMs > 0L) solTr("继续", "Resume") else solTr("开始", "Start"),
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -1619,7 +1621,7 @@ private fun EssentialClockPanel(app: SolNextApp, palette: OrbitPalette) {
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "计次记录 · 共 ${swLaps.size} 圈",
+                            text = solTr("计次记录 · 共 ${swLaps.size} 圈", "Laps · ${swLaps.size} total"),
                             style = SolType.Caption.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                             color = palette.ink3,
                         )
@@ -1632,7 +1634,7 @@ private fun EssentialClockPanel(app: SolNextApp, palette: OrbitPalette) {
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = "第 $lapNo 次",
+                                    text = solTr("第 $lapNo 次", "Lap $lapNo"),
                                     style = SolType.Caption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                                     color = palette.ink2,
                                 )
@@ -1734,7 +1736,7 @@ private fun EssentialClockPanel(app: SolNextApp, palette: OrbitPalette) {
                                 .weight(1.3f)
                                 .height(52.dp),
                         ) {
-                            Text(if (cdRunning) "暂停" else "开始倒计时", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(if (cdRunning) solTr("暂停", "Pause") else solTr("开始倒计时", "Start timer"), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = { SolCountdownTimerStore.reset() },
@@ -2113,7 +2115,7 @@ private fun EssentialCalendarPanel(app: SolNextApp, palette: OrbitPalette) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "${currentMonth.year}年 ${currentMonth.monthValue}月",
+                        text = solTr("${currentMonth.year}年 ${currentMonth.monthValue}月", "${currentMonth.year}-${currentMonth.monthValue.toString().padStart(2, '0')}"),
                         style = SolType.Title.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
                         color = palette.ink,
                     )
@@ -2232,7 +2234,10 @@ private fun EssentialCalendarPanel(app: SolNextApp, palette: OrbitPalette) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "${selectedDate.monthValue}月${selectedDate.dayOfMonth}日 · ${selectedDayEvents.size} 条日程",
+            text = solTr(
+                "${selectedDate.monthValue}月${selectedDate.dayOfMonth}日 · ${selectedDayEvents.size} 条日程",
+                "${selectedDate.monthValue}/${selectedDate.dayOfMonth} · ${selectedDayEvents.size} events",
+            ),
             style = SolType.BodyStrong.copy(fontSize = 15.sp),
             color = palette.ink,
         )
@@ -2242,7 +2247,7 @@ private fun EssentialCalendarPanel(app: SolNextApp, palette: OrbitPalette) {
             colors = ButtonDefaults.buttonColors(containerColor = palette.blue, contentColor = palette.onBlue),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Text(if (showAddForm) "收起" else "+ 添加日程", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (showAddForm) solTr("收起", "Collapse") else solTr("+ 添加日程", "+ Add event"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 
@@ -2608,7 +2613,7 @@ private fun EssentialRecorderPanel(app: SolNextApp, palette: OrbitPalette) {
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Text(
-                text = if (isRecording) "REC · AAC 44.1kHz" else "就绪 · AAC 128kbps",
+                text = if (isRecording) "REC · AAC 44.1kHz" else solTr("就绪 · AAC 128kbps", "Ready · AAC 128kbps"),
                 style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
                 color = if (isRecording) palette.red else palette.ink3,
             )
@@ -2643,7 +2648,7 @@ private fun EssentialRecorderPanel(app: SolNextApp, palette: OrbitPalette) {
             }
 
             Text(
-                text = if (isRecording) "轻点停止并保存" else "轻点开始录音",
+                text = if (isRecording) solTr("轻点停止并保存", "Tap to stop & save") else solTr("轻点开始录音", "Tap to start recording"),
                 style = SolType.Caption.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                 color = palette.ink2,
             )
@@ -2655,7 +2660,7 @@ private fun EssentialRecorderPanel(app: SolNextApp, palette: OrbitPalette) {
     }
 
     Text(
-        text = "已保存录音 · ${files.size}",
+        text = solTr("已保存录音 · ${files.size}", "Saved recordings · ${files.size}"),
         style = SolType.BodyStrong.copy(fontSize = 14.5.sp),
         color = palette.ink,
     )
@@ -2709,7 +2714,7 @@ private fun EssentialRecorderPanel(app: SolNextApp, palette: OrbitPalette) {
                             shape = SolShapes.Pill,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         ) {
-                            Text(if (isPlaying) "停止" else "播放", fontSize = 12.5.sp, maxLines = 1, softWrap = false)
+                            Text(if (isPlaying) solTr("停止", "Stop") else solTr("播放", "Play"), fontSize = 12.5.sp, maxLines = 1, softWrap = false)
                         }
                         TextButton(
                             onClick = {
@@ -2922,12 +2927,12 @@ private fun EssentialSensorsTorchPanel(palette: OrbitPalette) {
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (torchOn) "手电筒已开启" else "手电筒",
+                        text = if (torchOn) solTr("手电筒已开启", "Flashlight on") else solTr("手电筒", "Flashlight"),
                         style = SolType.Title.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Bold),
                         color = palette.ink,
                     )
                     Text(
-                        text = torchTip ?: if (torchOn) "后置 LED 照明中" else "一键开关后置闪光灯",
+                        text = torchTip ?: if (torchOn) solTr("后置 LED 照明中", "Rear LED active") else solTr("一键开关后置闪光灯", "Toggle rear LED flashlight"),
                         style = SolType.Caption.copy(fontSize = 12.5.sp),
                         color = palette.ink2,
                         maxLines = 1,
@@ -2946,7 +2951,10 @@ private fun EssentialSensorsTorchPanel(palette: OrbitPalette) {
                         torchOn = next
                         torchTip = null
                     }.onFailure { err ->
-                        torchTip = "切换失败：${err.message ?: "硬件不支持或被占用"}"
+                        torchTip = SolLabels.tr(
+                            "切换失败：${err.message ?: "硬件不支持或被占用"}",
+                            "Toggle failed: ${err.message ?: "Unsupported or busy"}",
+                        )
                     }
                 },
                 shape = SolShapes.Pill,
@@ -2956,7 +2964,7 @@ private fun EssentialSensorsTorchPanel(palette: OrbitPalette) {
                 ),
                 modifier = Modifier.height(48.dp),
             ) {
-                Text(if (torchOn) "关闭" else "开启", fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                Text(if (torchOn) solTr("关闭", "Off") else solTr("开启", "On"), fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -3025,7 +3033,7 @@ private fun EssentialSensorsTorchPanel(palette: OrbitPalette) {
                     }
                 }
                 Text(
-                    text = if (hasHeadingSensor) "$cardinalZh ${headingInt}°" else "无方向传感器",
+                    text = if (hasHeadingSensor) solTr("$cardinalZh ${headingInt}°", "${SolLabels.show(cardinalZh)} ${headingInt}°") else solTr("无方向传感器", "No compass sensor"),
                     style = SolType.Title.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                     color = palette.blue,
                 )
@@ -3074,10 +3082,10 @@ private fun EssentialSensorsTorchPanel(palette: OrbitPalette) {
                 }
                 Text(
                     text = if (hasLevelSensor) {
-                        if (isLevel) "水平 ${pitchDeg.roundToInt()}° / ${rollDeg.roundToInt()}°"
+                        if (isLevel) solTr("水平 ${pitchDeg.roundToInt()}° / ${rollDeg.roundToInt()}°", "Level ${pitchDeg.roundToInt()}° / ${rollDeg.roundToInt()}°")
                         else "${pitchDeg.roundToInt()}° / ${rollDeg.roundToInt()}°"
                     } else {
-                        "无倾角传感器"
+                        solTr("无倾角传感器", "No tilt sensor")
                     },
                     style = SolType.Title.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
                     color = if (isLevel && hasLevelSensor) palette.green else palette.ink,
@@ -3213,7 +3221,7 @@ private fun EssentialBrowserPanel(
                 },
                 shape = SolShapes.Pill,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            ) { Text(if (progress in 1..99) "停止" else "刷新", fontSize = 12.5.sp, maxLines = 1, softWrap = false) }
+            ) { Text(if (progress in 1..99) solTr("停止", "Stop") else solTr("刷新", "Refresh"), fontSize = 12.5.sp, maxLines = 1, softWrap = false) }
 
             listOf(
                 "Bing" to "https://cn.bing.com",
@@ -3448,7 +3456,10 @@ private fun EssentialFilesPanel(app: SolNextApp, palette: OrbitPalette) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "${displayedEntries.size} 个文件 · ${formatHumanBytes(totalBytes)}",
+            text = solTr(
+                "${displayedEntries.size} 个文件 · ${formatHumanBytes(totalBytes)}",
+                "${displayedEntries.size} files · ${formatHumanBytes(totalBytes)}",
+            ),
             style = SolType.Caption.copy(fontSize = 12.5.sp, fontFeatureSettings = "tnum"),
             color = palette.ink3,
         )
@@ -3488,9 +3499,9 @@ private fun EssentialFilesPanel(app: SolNextApp, palette: OrbitPalette) {
         ) {
             Text(
                 text = when (activeTab) {
-                    FileCategoryTab.RECORDINGS -> "录音目录为空，前往「录音机」录制音频后会显示在这里，或点击右上角「系统文件」选取。"
-                    FileCategoryTab.DOCS -> "未在应用目录或 MediaStore 下载库找到文档与报告，可点「系统文件」通过 SAF 选择外部文档。"
-                    FileCategoryTab.APKS -> "未在 MediaStore 下载库或更新缓存找到 .apk 安装包，可点「系统文件」选择外部 APK。"
+                    FileCategoryTab.RECORDINGS -> solTr("录音目录为空，前往「录音机」录制音频后会显示在这里，或点击右上角「系统文件」选取。", "No recordings yet. Record audio in Recorder or tap System Files.")
+                    FileCategoryTab.DOCS -> solTr("未在应用目录或 MediaStore 下载库找到文档与报告，可点「系统文件」通过 SAF 选择外部文档。", "No documents found. Tap System Files to pick an external document.")
+                    FileCategoryTab.APKS -> solTr("未在 MediaStore 下载库或更新缓存找到 .apk 安装包，可点「系统文件」选择外部 APK。", "No .apk packages found. Tap System Files to pick an external APK.")
                 },
                 style = SolType.Caption.copy(fontSize = 13.sp, lineHeight = 19.sp),
                 color = palette.ink3,
@@ -3562,9 +3573,9 @@ private fun EssentialFilesPanel(app: SolNextApp, palette: OrbitPalette) {
                         ) {
                             Text(
                                 text = when {
-                                    isBusyRow -> "准备中…"
-                                    isApk -> "安装"
-                                    else -> "打开"
+                                    isBusyRow -> solTr("准备中…", "Preparing…")
+                                    isApk -> solTr("安装", "Install")
+                                    else -> solTr("打开", "Open")
                                 },
                                 fontSize = 12.5.sp,
                                 maxLines = 1,

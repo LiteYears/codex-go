@@ -1300,7 +1300,7 @@ class SolGkdAdSkipEngine(private val app: SolNextApp) {
         if (showToast) {
             mainHandler.post {
                 runCatching {
-                    Toast.makeText(app, "⚡ 已跳过「$ruleName」($shortApp)", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(app, ai.sol.next.i18n.SolLabels.tr("⚡ 已跳过「$ruleName」($shortApp)", "⚡ Skipped \"$ruleName\" ($shortApp)"), Toast.LENGTH_SHORT).show()
                 }
             }
         }

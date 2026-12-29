@@ -537,7 +537,10 @@ private fun SolAdaptiveTextureVideoCore(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${formatVideoMs(posMs)} / ${if (durMs > 0L) formatVideoMs(durMs) else "流媒体"} · ${audioSolution.summaryLabel}",
+                        text = ai.sol.next.i18n.solTr(
+                            "${formatVideoMs(posMs)} / ${if (durMs > 0L) formatVideoMs(durMs) else "流媒体"} · ${audioSolution.summaryLabel}",
+                            "${formatVideoMs(posMs)} / ${if (durMs > 0L) formatVideoMs(durMs) else "Live stream"} · ${ai.sol.next.i18n.SolLabels.show(audioSolution.summaryLabel)}",
+                        ),
                         style = SolType.Micro.copy(fontSize = 11.sp),
                         color = if (isFullscreen) Color(0xFFB6C0CF) else palette.ink3,
                         maxLines = 1,
@@ -552,7 +555,7 @@ private fun SolAdaptiveTextureVideoCore(
                     },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                 ) {
-                    Text(if (isFullscreen) "退出全屏" else "关闭", fontSize = 12.sp, color = palette.red)
+                    Text(ai.sol.next.i18n.solTr(if (isFullscreen) "退出全屏" else "关闭"), fontSize = 12.sp, color = palette.red)
                 }
             }
 
@@ -620,7 +623,7 @@ private fun SolAdaptiveTextureVideoCore(
                     colors = ButtonDefaults.buttonColors(containerColor = palette.blue, contentColor = palette.onBlue),
                     contentPadding = PaddingValues(horizontal = 15.dp, vertical = 5.dp),
                 ) {
-                    Text(if (isPlaying) "暂停" else "播放", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(ai.sol.next.i18n.solTr(if (isPlaying) "暂停" else "播放"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
 
                 OutlinedButton(
@@ -670,13 +673,13 @@ private fun SolAdaptiveTextureVideoCore(
                     },
                     shape = SolShapes.Pill,
                     contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
-                ) { Text(if (isMuted) "静音" else "有声", fontSize = 11.5.sp, color = if (isFullscreen) Color.White else palette.ink, maxLines = 1) }
+                ) { Text(ai.sol.next.i18n.solTr(if (isMuted) "静音" else "有声"), fontSize = 11.5.sp, color = if (isFullscreen) Color.White else palette.ink, maxLines = 1) }
 
                 OutlinedButton(
                     onClick = onToggleFullscreen,
                     shape = SolShapes.Pill,
                     contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
-                ) { Text(if (isFullscreen) "小窗" else "全屏", fontSize = 11.5.sp, color = palette.blue, maxLines = 1) }
+                ) { Text(ai.sol.next.i18n.solTr(if (isFullscreen) "小窗" else "全屏"), fontSize = 11.5.sp, color = palette.blue, maxLines = 1) }
             }
 
             // Adaptive Video Picture Quality Enhancement Strip
@@ -826,7 +829,7 @@ internal fun MagnetTorrentHubTab(
                         CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 1.8.dp, color = palette.blue)
                     }
                     Text(
-                        text = magnetState.statusMessage,
+                        text = ai.sol.next.i18n.SolLabels.show(magnetState.statusMessage),
                         style = SolType.Micro.copy(fontSize = 12.sp, lineHeight = 16.sp),
                         color = palette.ink2,
                         modifier = Modifier.weight(1f),
@@ -927,7 +930,7 @@ internal fun MagnetTorrentHubTab(
                         color = palette.ink,
                     )
                     Text(
-                        text = if (showIndexerConfig) "收起自定源" else "自定义源",
+                        text = ai.sol.next.i18n.solTr(if (showIndexerConfig) "收起自定源" else "自定义源"),
                         style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
                         color = palette.blue,
                         modifier = Modifier
@@ -1018,7 +1021,7 @@ internal fun MagnetTorrentHubTab(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = if (magnetState.searching) "正在检索磁力种子…" else "搜索磁力种子",
+                        text = ai.sol.next.i18n.solTr(if (magnetState.searching) "正在检索磁力种子…" else "搜索磁力种子"),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -1029,7 +1032,10 @@ internal fun MagnetTorrentHubTab(
         // Search Results
         if (magnetState.searchResults.isNotEmpty()) {
             Text(
-                text = "检索结果（${magnetState.searchResults.size}）",
+                text = ai.sol.next.i18n.solTr(
+                    "检索结果（${magnetState.searchResults.size}）",
+                    "Search results (${magnetState.searchResults.size})",
+                ),
                 style = SolType.Label.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                 color = palette.ink,
             )
@@ -1058,7 +1064,10 @@ internal fun MagnetTorrentHubTab(
         // Saved Magnet & Torrent Library
         if (magnetState.savedItems.isNotEmpty()) {
             Text(
-                text = "已解析与收藏的磁力种子（${magnetState.savedItems.size}）",
+                text = ai.sol.next.i18n.solTr(
+                    "已解析与收藏的磁力种子（${magnetState.savedItems.size}）",
+                    "Parsed & saved magnets (${magnetState.savedItems.size})",
+                ),
                 style = SolType.Label.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                 color = palette.ink,
             )
@@ -1119,8 +1128,12 @@ private fun MagnetItemCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     val healthStr = if (item.seeders >= 0) " · 做种 ${item.seeders}/下载 ${item.leechers}" else ""
+                    val healthStrEn = if (item.seeders >= 0) " · ${item.seeders} seed/${item.leechers} leech" else ""
                     Text(
-                        text = "${item.category} · ${SolMagnetTorrentEngine.formatBytes(item.totalSizeBytes)} · ${item.fileCount} 文件 · ${item.trackers.size} Tracker$healthStr",
+                        text = ai.sol.next.i18n.solTr(
+                            "${item.category} · ${SolMagnetTorrentEngine.formatBytes(item.totalSizeBytes)} · ${item.fileCount} 文件 · ${item.trackers.size} Tracker$healthStr",
+                            "${ai.sol.next.i18n.SolLabels.show(item.category)} · ${SolMagnetTorrentEngine.formatBytes(item.totalSizeBytes)} · ${item.fileCount} files · ${item.trackers.size} trackers$healthStrEn",
+                        ),
                         style = SolType.Micro.copy(fontSize = 11.5.sp),
                         color = palette.ink3,
                         maxLines = 2,
@@ -1133,7 +1146,7 @@ private fun MagnetItemCard(
                     )
                 }
                 Text(
-                    text = if (isSaved) "移除" else "收藏",
+                    text = ai.sol.next.i18n.solTr(if (isSaved) "移除" else "收藏"),
                     style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
                     color = if (isSaved) palette.red else palette.blue,
                     modifier = Modifier
@@ -1145,7 +1158,7 @@ private fun MagnetItemCard(
 
             if (item.files.isNotEmpty()) {
                 Text(
-                    text = if (expandFiles) "收起种子文件列表 (${item.files.size})" else "查看种子内文件列表 (${item.files.size})",
+                    text = ai.sol.next.i18n.solTr(if (expandFiles) "收起种子文件列表 (${item.files.size})" else "查看种子内文件列表 (${item.files.size})"),
                     style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
                     color = palette.blue,
                     modifier = Modifier.clickable { expandFiles = !expandFiles },
@@ -1197,7 +1210,7 @@ private fun MagnetItemCard(
                         colors = ButtonDefaults.buttonColors(containerColor = palette.blue, contentColor = palette.onBlue),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
                     ) {
-                        Text(if (item.isPlayableVideo) "直接播视频" else "直接播音频", fontSize = 11.5.sp, maxLines = 1)
+                        Text(ai.sol.next.i18n.solTr(if (item.isPlayableVideo) "直接播视频" else "直接播音频"), fontSize = 11.5.sp, maxLines = 1)
                     }
                 }
                 OutlinedButton(
@@ -1217,7 +1230,7 @@ private fun MagnetItemCard(
                     onClick = onProbeHealth,
                     shape = SolShapes.Pill,
                     contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
-                ) { Text(if (probing) "探测中…" else "测健康度", fontSize = 11.5.sp, color = palette.ink2, maxLines = 1) }
+                ) { Text(ai.sol.next.i18n.solTr(if (probing) "探测中…" else "测健康度"), fontSize = 11.5.sp, color = palette.ink2, maxLines = 1) }
 
                 OutlinedButton(
                     onClick = onBoostTrackers,

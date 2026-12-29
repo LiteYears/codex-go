@@ -590,7 +590,7 @@ fun SolConnectorPluginsSheet(
                                         .padding(horizontal = 10.dp, vertical = 9.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(if (testing) "发送中…" else "发测试消息", style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = wechatActionFg)
+                                    Text(ai.sol.next.i18n.solTr(if (testing) "发送中…" else "发测试消息"), style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = wechatActionFg)
                                 }
                                 Box(
                                     Modifier
@@ -760,7 +760,7 @@ fun SolConnectorPluginsSheet(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        if (wechatQrLoading) "正在生成微信官方二维码…" else "立即生成微信连接二维码",
+                                        ai.sol.next.i18n.solTr(if (wechatQrLoading) "正在生成微信官方二维码…" else "立即生成微信连接二维码"),
                                         style = SolType.BodyStrong.copy(fontSize = 14.sp),
                                         color = wechatActionFg,
                                     )
@@ -865,7 +865,7 @@ fun SolConnectorPluginsSheet(
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(if (testing) "测试中…" else "测试企微 Webhook", style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = palette.green)
+                                    Text(ai.sol.next.i18n.solTr(if (testing) "测试中…" else "测试企微 Webhook"), style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = palette.green)
                                 }
                                 Box(
                                     Modifier
@@ -922,7 +922,10 @@ fun SolConnectorPluginsSheet(
                                 )
                             }
                             Text(
-                                text = "应用 ID：${cfg.feishu.appId.take(18)} · 接收标识：${cfg.feishu.receiveId.ifBlank { "待填写" }.take(18)}",
+                                text = ai.sol.next.i18n.solTr(
+                                    "应用 ID：${cfg.feishu.appId.take(18)} · 接收标识：${cfg.feishu.receiveId.ifBlank { "待填写" }.take(18)}",
+                                    "App ID: ${cfg.feishu.appId.take(18)} · Receiver: ${cfg.feishu.receiveId.ifBlank { "Required" }.take(18)}",
+                                ),
                                 style = SolType.Micro.copy(fontSize = 12.sp),
                                 color = palette.ink2,
                             )
@@ -948,7 +951,7 @@ fun SolConnectorPluginsSheet(
                                         .padding(horizontal = 10.dp, vertical = 9.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(if (testing) "测试中…" else "发测试卡片", style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = palette.onBlue)
+                                    Text(ai.sol.next.i18n.solTr(if (testing) "测试中…" else "发测试卡片"), style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = palette.onBlue)
                                 }
                                 Box(
                                     Modifier
@@ -1057,7 +1060,7 @@ fun SolConnectorPluginsSheet(
                                 }
                                 if (sess.userCode.isNotBlank()) {
                                     Text(
-                                        text = "安全配对码：${sess.userCode}",
+                                        text = ai.sol.next.i18n.solTr("安全配对码：${sess.userCode}", "Pairing code: ${sess.userCode}"),
                                         style = SolType.BodyStrong.copy(fontSize = 14.sp, fontFeatureSettings = "tnum"),
                                         color = palette.blue,
                                     )
@@ -1150,7 +1153,7 @@ fun SolConnectorPluginsSheet(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        if (feishuQrLoading) "正在生成飞书官方授权二维码…" else "立即生成飞书扫码授权码",
+                                        ai.sol.next.i18n.solTr(if (feishuQrLoading) "正在生成飞书官方授权二维码…" else "立即生成飞书扫码授权码"),
                                         style = SolType.BodyStrong.copy(fontSize = 14.sp),
                                         color = palette.onBlue,
                                     )
@@ -1293,7 +1296,7 @@ fun SolConnectorPluginsSheet(
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(if (testing) "测试中…" else "一键测试飞书", style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = palette.onBlueContainer)
+                                    Text(ai.sol.next.i18n.solTr(if (testing) "测试中…" else "一键测试飞书"), style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = palette.onBlueContainer)
                                 }
                                 Box(
                                     Modifier
@@ -1359,7 +1362,10 @@ fun SolConnectorPluginsSheet(
                                 }
                             }
                             Text(
-                                text = "Chat ID：${cfg.telegram.chatId} · 官方 api.telegram.org HTTPS 加密通道",
+                                text = ai.sol.next.i18n.solTr(
+                                    "Chat ID：${cfg.telegram.chatId} · 官方 api.telegram.org HTTPS 加密通道",
+                                    "Chat ID: ${cfg.telegram.chatId} · Official api.telegram.org HTTPS",
+                                ),
                                 style = SolType.Micro.copy(fontSize = 12.sp),
                                 color = palette.ink2,
                             )
@@ -1436,7 +1442,7 @@ fun SolConnectorPluginsSheet(
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(if (testing) "测试中…" else "一键测试 TG", style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = tgTintFg)
+                                Text(ai.sol.next.i18n.solTr(if (testing) "测试中…" else "一键测试 TG"), style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = tgTintFg)
                             }
                             Box(
                                 Modifier
@@ -1509,11 +1515,11 @@ fun SolConnectorPluginsSheet(
                                 }
                             }
                             Text(
-                                text = if (cfg.whatsapp.hasCloudApi) {
+                                text = ai.sol.next.i18n.solTr(if (cfg.whatsapp.hasCloudApi) {
                                     "Meta Cloud API · 接收号码：+${cfg.whatsapp.recipientPhone.removePrefix("+")}"
                                 } else {
                                     "自建 HTTPS Bridge · 已启用"
-                                },
+                                }),
                                 style = SolType.Micro.copy(fontSize = 12.sp),
                                 color = palette.ink2,
                             )
@@ -1637,7 +1643,7 @@ fun SolConnectorPluginsSheet(
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(if (testing) "测试中…" else "一键测试 WA", style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = palette.green)
+                                Text(ai.sol.next.i18n.solTr(if (testing) "测试中…" else "一键测试 WA"), style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), color = palette.green)
                             }
                             Box(
                                 Modifier
@@ -1693,7 +1699,7 @@ private fun ConnectorTextField(
             {
                 TextButton(onClick = { revealed = !revealed }) {
                     Text(
-                        text = if (revealed) "隐藏" else "显示",
+                        text = ai.sol.next.i18n.solTr(if (revealed) "隐藏" else "显示"),
                         style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
                         color = palette.blue,
                     )
@@ -1740,7 +1746,7 @@ private fun AdvancedToggleRow(
             modifier = Modifier.weight(1f),
         )
         Text(
-            text = if (expanded) "收起 ▴" else "展开 ▾",
+            text = ai.sol.next.i18n.solTr(if (expanded) "收起 ▴" else "展开 ▾"),
             style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
             color = palette.blue,
         )

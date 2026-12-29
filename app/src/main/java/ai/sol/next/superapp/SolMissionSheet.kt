@@ -126,7 +126,7 @@ fun SolMissionSheet(app:SolNextApp,initial:String,onDismiss:()->Unit,onSubmit:(S
     }
     if(recent.isNotEmpty()) {
         val ok=recent.count { it.state=="done" }
-        WorkSection(solUi("最近协作记录 · 已核验 $ok/${recent.size}"))
+        WorkSection(ai.sol.next.i18n.SolLabels.tr("最近协作记录 · 已核验 $ok/${recent.size}", "Recent team tasks · Verified $ok/${recent.size}"))
         LinearProgressIndicator(progress={ok.toFloat()/recent.size},modifier=Modifier.fillMaxWidth())
         recent.sortedBy { it.at }.forEach { row ->
             val status=when(row.state) {
@@ -151,11 +151,11 @@ fun SolMissionSheet(app:SolNextApp,initial:String,onDismiss:()->Unit,onSubmit:(S
                         onSubmit("只重试未完成项")
                     else Toast.makeText(app,ai.sol.next.i18n.SolLabels.show("请检查当前会话、待处理项和虚拟屏连接"),Toast.LENGTH_SHORT).show()
                 }
-            }) { Text(solUi("只补做 ${retry.size} 项独立查询")) }
+            }) { Text(ai.sol.next.i18n.SolLabels.tr("只补做 ${retry.size} 项独立查询", "Retry only ${retry.size} standalone checks")) }
         }
     }
     val rows=reports.filter { it.threadId==thread }.sortedByDescending { it.updatedAtMs }.take(24)
-    WorkSection(solUi("任务报告 · ${rows.size}"))
+    WorkSection(ai.sol.next.i18n.SolLabels.tr("任务报告 · ${rows.size}", "Task reports · ${rows.size}"))
     if(rows.isEmpty()) WorkPanel {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             OrbitIcon(OrbitIconKind.FILE,MaterialTheme.colorScheme.primary,22.dp)
@@ -484,7 +484,7 @@ private fun solUiLabel(text:String)=ai.sol.next.i18n.SolLabels.show(text)
     ai.sol.next.os.PersonalTouchPanel(app)
     WorkSection(ai.sol.next.i18n.SolLabels.show("虚拟屏画面"))
     frame.slots.filter {app.vscreenPool.controlKey(it.id)!=null}.forEach {
-        Text(solUi("${it.title} · ${it.frameWidth} × ${it.frameHeight} · 帧序号 ${it.frameVersion}"))
+        Text(ai.sol.next.i18n.SolLabels.tr("${it.title} · ${it.frameWidth} × ${it.frameHeight} · 帧序号 ${it.frameVersion}", "${it.title} · ${it.frameWidth} × ${it.frameHeight} · Frame ${it.frameVersion}"))
         Text(if(it.isSecureProtected)solUi("受保护画面") else "${it.status} · ${it.lastStep.take(60)}")
     }
     TextButton(onScreens) {Text(ai.sol.next.i18n.SolLabels.show("查看虚拟屏"))}

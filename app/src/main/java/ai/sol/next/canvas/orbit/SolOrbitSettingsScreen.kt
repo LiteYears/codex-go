@@ -391,9 +391,9 @@ fun SolOrbitSettingsScreen(
     }
     val directSavingsCount = tokenStats.zeroTokenHits + tokenStats.cacheHits
     val superHubBadge = when {
-        directSavingsCount > 0L -> "省流直达 $directSavingsCount 次"
-        tokenStats.compactionsRun > 0L -> "已精简 ${tokenStats.compactionsRun} 次"
-        else -> "效率加速"
+        directSavingsCount > 0L -> solTr("省流直达 $directSavingsCount 次", "$directSavingsCount direct hits")
+        tokenStats.compactionsRun > 0L -> solTr("已精简 ${tokenStats.compactionsRun} 次", "${tokenStats.compactionsRun} compacted")
+        else -> solTr("效率加速", "Speed boost")
     }
 
     Column(
@@ -1071,7 +1071,7 @@ fun SolOrbitSettingsScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "${solTr(starPetState.skin.labelZh, starPetState.skin.labelZh)} · ${solTr(liveMoodLabel, liveMoodLabel)} · ${solTr("今日专注", "Focus today")} ${starPetState.focusMinutesToday} ${solTr("分钟", "min")}",
+                            text = "${solTr(starPetState.skin.labelZh)} · ${solTr(liveMoodLabel)} · ${solTr("今日专注", "Focus today")} ${starPetState.focusMinutesToday} ${solTr("分钟", "min")}",
                             style = SolType.Micro.copy(fontSize = 12.5.sp),
                             color = palette.ink3,
                             maxLines = 1,
@@ -2119,7 +2119,7 @@ private fun OrbitHardwareComputeEngineCard(
                     modifier = Modifier.testTag("orbit-hardware-benchmark-btn"),
                 ) {
                     Text(
-                        text = if (benchRunning) "测速中…" else "端侧测速",
+                        text = ai.sol.next.i18n.solTr(if (benchRunning) "测速中…" else "端侧测速"),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -3498,7 +3498,10 @@ private fun TaskVoiceBroadcastSelectorCard(
                 }
             }
             Text(
-                text = "$audioRouteLabel · ${if (willSpeakNow) "当前将自动播报任务结果" else "当前任务执行保持静音"}",
+                text = solTr(
+                    "$audioRouteLabel · ${if (willSpeakNow) "当前将自动播报任务结果" else "当前任务执行保持静音"}",
+                    "${ai.sol.next.i18n.SolLabels.show(audioRouteLabel)} · ${if (willSpeakNow) "Auto-speaking task results" else "Muted during task runs"}",
+                ),
                 style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
                 color = if (willSpeakNow) palette.green else palette.ink3,
             )
@@ -3767,7 +3770,7 @@ private fun OrbitSettingsNotifyReadoutSheet(
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
-                        if (noticeSpeaking) "停止播报" else "试听语音播报",
+                        ai.sol.next.i18n.solTr(if (noticeSpeaking) "停止播报" else "试听语音播报"),
                         style = SolType.BodyStrong.copy(fontSize = 13.5.sp),
                         color = if (noticeSpeaking) palette.red else palette.onBlue,
                         textAlign = TextAlign.Center,
@@ -3782,7 +3785,7 @@ private fun OrbitSettingsNotifyReadoutSheet(
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(if (listenerGranted) "权限已开 ✓" else "授权通知读取", fontSize = 13.5.sp, maxLines = 1, softWrap = false)
+                    Text(ai.sol.next.i18n.solTr(if (listenerGranted) "权限已开 ✓" else "授权通知读取"), fontSize = 13.5.sp, maxLines = 1, softWrap = false)
                 }
             }
 
@@ -4772,7 +4775,10 @@ private fun OrbitSettingsRealtimeVoiceSheet(
                         else -> {
                             if (svError != null) {
                                 Text(
-                                    text = "上次下载异常：${svError.message}（点击下方可从断点续传）",
+                                    text = solTr(
+                                        "上次下载异常：${svError.message}（点击下方可从断点续传）",
+                                        "Last download failed: ${ai.sol.next.i18n.SolLabels.show(svError.message)} (tap below to resume)",
+                                    ),
                                     style = SolType.Micro.copy(fontSize = 12.sp, lineHeight = 17.sp),
                                     color = palette.red,
                                 )
@@ -4794,7 +4800,7 @@ private fun OrbitSettingsRealtimeVoiceSheet(
                                     .testTag("orbit-sensevoice-download-btn"),
                             ) {
                                 Text(
-                                    text = if (svError != null) "断点续传端侧强识别模型（国内高速）" else "下载端侧强识别模型（国内高速）",
+                                    text = ai.sol.next.i18n.solTr(if (svError != null) "断点续传端侧强识别模型（国内高速）" else "下载端侧强识别模型（国内高速）"),
                                     style = SolType.BodyStrong.copy(fontSize = 14.5.sp),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -4854,7 +4860,7 @@ private fun OrbitSettingsRealtimeVoiceSheet(
                             }
                         } else {
                             Text(
-                                text = ai.sol.next.i18n.SolLabels.show("已内置 ${ai.sol.next.clientDisplayName}、灵狐朔、云豚悠、DeepSeek 等领域热词，可随时追加你的专属词汇。"),
+                                text = ai.sol.next.i18n.SolLabels.tr("已内置 ${ai.sol.next.clientDisplayName}、灵狐朔、云豚悠、DeepSeek 等领域热词，可随时追加你的专属词汇。", "Includes built-in hotwords such as ${ai.sol.next.clientDisplayName} and DeepSeek. Add your own terms anytime."),
                                 style = SolType.Micro.copy(fontSize = 12.sp),
                                 color = palette.ink3,
                             )
@@ -5097,7 +5103,7 @@ private fun OrbitSettingsRealtimeVoiceSheet(
                             visualTransformation = if (showAsrKey) VisualTransformation.None else PasswordVisualTransformation(),
                             trailingIcon = {
                                 TextButton(onClick = { showAsrKey = !showAsrKey }) {
-                                    Text(if (showAsrKey) "隐藏" else "显示", fontSize = 12.sp, color = palette.blue)
+                                    Text(ai.sol.next.i18n.solTr(if (showAsrKey) "隐藏" else "显示"), fontSize = 12.sp, color = palette.blue)
                                 }
                             },
                             shape = RoundedCornerShape(14.dp),
@@ -5314,7 +5320,7 @@ private fun OrbitSettingsRealtimeVoiceSheet(
                                 visualTransformation = if (showTtsKey) VisualTransformation.None else PasswordVisualTransformation(),
                                 trailingIcon = {
                                     TextButton(onClick = { showTtsKey = !showTtsKey }) {
-                                        Text(if (showTtsKey) "隐藏" else "显示", fontSize = 12.sp, color = palette.blue)
+                                        Text(ai.sol.next.i18n.solTr(if (showTtsKey) "隐藏" else "显示"), fontSize = 12.sp, color = palette.blue)
                                     }
                                 },
                                 shape = RoundedCornerShape(14.dp),
@@ -5424,7 +5430,10 @@ private fun OrbitSettingsRealtimeVoiceSheet(
                                 color = palette.ink,
                             )
                             Text(
-                                text = "当前陪伴：${petState.skin.labelZh} · 语音情绪实时同步动作",
+                                text = solTr(
+                                    "当前陪伴：${petState.skin.labelZh} · 语音情绪实时同步动作",
+                                    "Companion: ${ai.sol.next.i18n.SolLabels.show(petState.skin.labelZh)} · Voice emotion syncs motion",
+                                ),
                                 style = SolType.Micro.copy(fontSize = 12.sp),
                                 color = palette.ink3,
                             )
@@ -5484,11 +5493,11 @@ private fun OrbitSettingsRealtimeVoiceSheet(
                                 color = palette.ink,
                             )
                             Text(
-                                text = if (cfg.customRealtimeConfigured) {
+                                text = ai.sol.next.i18n.solTr(if (cfg.customRealtimeConfigured) {
                                     "已配置直连通道（${cfg.model}）· 点击展开管理"
                                 } else {
                                     "可选直连 OpenAI Realtime / 通义千问 Omni / 豆包全双工"
-                                },
+                                }),
                                 style = SolType.Micro.copy(fontSize = 12.sp),
                                 color = palette.ink3,
                             )
@@ -5566,7 +5575,7 @@ private fun OrbitSettingsRealtimeVoiceSheet(
                                 visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
                                 trailingIcon = {
                                     TextButton(onClick = { showApiKey = !showApiKey }) {
-                                        Text(if (showApiKey) "隐藏" else "显示", fontSize = 12.sp, color = palette.blue)
+                                        Text(ai.sol.next.i18n.solTr(if (showApiKey) "隐藏" else "显示"), fontSize = 12.sp, color = palette.blue)
                                     }
                                 },
                                 shape = RoundedCornerShape(14.dp),
@@ -5692,12 +5701,12 @@ private fun OrbitSettingsDefaultAssistantSheet(
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = if (localDefaultHeld) "✓ ${ai.sol.next.clientDisplayName} 已是系统默认数字助手" else "将 ${ai.sol.next.clientDisplayName} 设为系统默认数字助手",
+                        text = ai.sol.next.i18n.solTr(if (localDefaultHeld) "✓ ${ai.sol.next.clientDisplayName} 已是系统默认数字助手" else "将 ${ai.sol.next.clientDisplayName} 设为系统默认数字助手"),
                         style = SolType.BodyStrong.copy(fontSize = 14.5.sp),
                         color = if (localDefaultHeld) palette.green else palette.ink,
                     )
                     Text(
-                        text = ai.sol.next.i18n.SolLabels.show("设置后，在任意界面长按电源键、从屏幕底角上滑或按耳机语音键，都能全局秒唤 ${ai.sol.next.clientDisplayName} 与 3D 活体伴生伙伴。"),
+                        text = ai.sol.next.i18n.SolLabels.tr("设置后，在任意界面长按电源键、从屏幕底角上滑或按耳机语音键，都能全局秒唤 ${ai.sol.next.clientDisplayName} 与 3D 活体伴生伙伴。", "Once set, long-press the power button, swipe from a bottom corner, or press your headset voice button anywhere to summon ${ai.sol.next.clientDisplayName} and the 3D companion."),
                         style = SolType.Micro.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                         color = palette.ink2,
                     )
@@ -5718,7 +5727,7 @@ private fun OrbitSettingsDefaultAssistantSheet(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (localDefaultHeld) "前往系统更改默认助手" else "一键设为系统默认助手")
+                        Text(ai.sol.next.i18n.solTr(if (localDefaultHeld) "前往系统更改默认助手" else "一键设为系统默认助手"))
                     }
                 }
             }

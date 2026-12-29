@@ -83,7 +83,7 @@ internal fun CalibrationTelemetry(frame:CalibrationFrame,onClose:()->Unit,modifi
                             fontSize=if(compact)19.sp else 23.sp,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
                     }
                     Surface(color=p.blue.copy(alpha=.09f),shape=RoundedCornerShape(10.dp)) {
-                        Text(if(frame.finished)text("已结束","FINISHED") else text("测量中","MEASURING"),color=p.blue,
+                        Text(ai.sol.next.i18n.solTr(if(frame.finished)text("已结束","FINISHED") else text("测量中","MEASURING")),color=p.blue,
                             fontSize=10.sp,fontWeight=FontWeight.SemiBold,letterSpacing=.5.sp,modifier=Modifier.padding(horizontal=10.dp,vertical=8.dp))
                     }
                 }
@@ -214,9 +214,9 @@ private fun MeasurementNote(frame:CalibrationFrame,p:CalibrationPalette,chinese:
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
         if(frame.outcome.isNotBlank())Text(frame.outcome,color=p.ink,fontSize=12.sp,lineHeight=17.sp,
             modifier=Modifier.testTag("calibration-outcome"))
-        if(invalid>0)Text(if(chinese)"$invalid 个非有限或越界坐标未绘制" else "$invalid invalid or out-of-range coordinates were not plotted",
+        if(invalid>0)Text(ai.sol.next.i18n.solTr(if(chinese)"$invalid 个非有限或越界坐标未绘制" else "$invalid invalid or out-of-range coordinates were not plotted"),
             color=p.deviation,fontSize=10.sp)
-        Text(if(chinese)"网格保持屏幕比例。轨迹按触点编号连线，偏差线比较各编号末点。" else "Screen proportions are preserved. Samples connect within each pointer ID. Offset lines compare the last samples for that ID.",
+        Text(ai.sol.next.i18n.solTr(if(chinese)"网格保持屏幕比例。轨迹按触点编号连线，偏差线比较各编号末点。" else "Screen proportions are preserved. Samples connect within each pointer ID. Offset lines compare the last samples for that ID."),
             color=p.secondary,fontSize=10.sp,lineHeight=14.sp)
     }
 }

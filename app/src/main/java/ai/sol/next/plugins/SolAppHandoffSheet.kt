@@ -109,7 +109,7 @@ fun SolAppHandoffSheet(initialText:String="",onDraftAccepted:(String)->Unit,onDi
                 OutlinedButton(onClick={selectedKey=target.key},enabled=pendingId.isBlank(),modifier=Modifier.fillMaxWidth()) {
                     RadioButton(selected=selectedKey==target.key,onClick=null)
                     Column(Modifier.weight(1f).padding(start=8.dp)) {
-                        Text(target.label,style=MaterialTheme.typography.titleSmall)
+                        Text(ai.sol.next.i18n.solTr(target.label),style=MaterialTheme.typography.titleSmall)
                         Text(target.packageName,style=MaterialTheme.typography.bodySmall)
                         Text(modeLabel(target.mode),style=MaterialTheme.typography.bodySmall)
                     }

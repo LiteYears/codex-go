@@ -303,8 +303,7 @@ class SolMeshClient(
                 bareModel.startsWith("claude-opus") ||
                 bareModel.startsWith("claude-sonnet") ||
                 bareModel.startsWith("claude-fable") ||
-                (SolProviderGateway.isDeepSeekFamilyTarget(modelName) &&
-                    SolProviderGateway.isAllowedDeepSeekModel(modelName))
+                SolProviderGateway.isDeepSeekV41FlashModel(modelName)
             val level = effectiveLevel.trim().lowercase()
             val idleCap = when {
                 level in setOf("none", "off", "0", "disabled", "minimal", "low", "fast") ->
@@ -2625,7 +2624,12 @@ class SolMeshClient(
     }
 
     /** One concrete transport attempt. No estimates or synthesized tool arguments reach this channel. */
-    private class WireUsage(private val modelId: String, private val messages: List<ChatMessage>, private val protocol:UsageProtocol) {
+    private class WireUsage(
+        private val modelId: String,
+        private val messages: List<ChatMessage>,
+        private val protocol: UsageProtocol,
+        private val baseUrl: String = "",
+    ) {
         @Volatile private var active: LiveRequest? = null
         private var receipt=Receipt(protocol)
         val input get()=receipt.input
@@ -2635,8 +2639,11 @@ class SolMeshClient(
         fun validateModel(model: String?) {
             val reported = model?.trim().orEmpty()
             if (reported.isEmpty() || reported == validatedModel) return
-            if (!SolProviderGateway.isAllowedDeepSeekModel(reported) ||
-                (SolProviderGateway.isDeepSeekFamilyTarget(modelId) && !SolProviderGateway.isDeepSeekFamilyTarget(reported))) {
+            if (SolProviderGateway.isOfficialDeepSeekPolicyEndpoint(baseUrl) && (
+                    !SolProviderGateway.isAllowedDeepSeekModel(reported, baseUrl) ||
+                        (SolProviderGateway.isDeepSeekFamilyTarget(modelId, baseUrl) &&
+                            !SolProviderGateway.isDeepSeekFamilyTarget(reported, baseUrl))
+                )) {
                 throw ModelPolicyException()
             }
             validatedModel = reported
@@ -2896,7 +2903,7 @@ class SolMeshClient(
         var capturedFinishReason: String? = null
         var sseProtocolError: HttpFailure? = null
 
-        val meter = WireUsage(cand.model, messages, UsageProtocol.OPENAI)
+        val meter = WireUsage(cand.model, messages, UsageProtocol.OPENAI, cand.baseUrl)
 
         fun markFirstPayload() {
             if (ttftMs < 0) ttftMs = ((System.nanoTime() - t0) / 1_000_000L).coerceAtLeast(1L)
@@ -3845,7 +3852,7 @@ class SolMeshClient(
         var capturedFinishReason: String? = null
         var anthropicSseError: HttpFailure? = null
 
-        val meter = WireUsage(cand.model, messages, UsageProtocol.ANTHROPIC)
+        val meter = WireUsage(cand.model, messages, UsageProtocol.ANTHROPIC, cand.baseUrl)
 
         fun markFirstPayload() {
             if (ttftMs < 0) ttftMs = ((System.nanoTime() - t0) / 1_000_000L).coerceAtLeast(1L)
@@ -4422,7 +4429,7 @@ class SolMeshClient(
         var capturedFinishReason: String? = null
         var geminiSseError: HttpFailure? = null
 
-        val meter = WireUsage(cand.model, messages, UsageProtocol.GEMINI)
+        val meter = WireUsage(cand.model, messages, UsageProtocol.GEMINI, cand.baseUrl)
 
         fun markFirstPayload() {
             if (ttftMs < 0) ttftMs = ((System.nanoTime() - t0) / 1_000_000L).coerceAtLeast(1L)
@@ -4815,7 +4822,7 @@ class SolMeshClient(
         var capturedFinishReason: String? = null
         var responsesSseError: HttpFailure? = null
 
-        val meter = WireUsage(cand.model, messages, UsageProtocol.OPENAI)
+        val meter = WireUsage(cand.model, messages, UsageProtocol.OPENAI, cand.baseUrl)
         val responseDeltas = ResponseUsageDeltas(meter::output)
 
         fun markFirstPayload() {

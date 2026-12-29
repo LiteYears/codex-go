@@ -4308,8 +4308,7 @@ class SolEmbeddedAgentRuntime(
             baseUrl: String,
             metadata: SolProviderGateway.ModelMetadata? = null,
         ): Int {
-            val isDeepSeekFlash = SolProviderGateway.isDeepSeekFamilyTarget(model, baseUrl) &&
-                SolProviderGateway.isAllowedDeepSeekModel(model, baseUrl)
+            val isDeepSeekFlash = SolProviderGateway.isDeepSeekV41FlashModel(model)
             val isReasoning = isDeepSeekFlash ||
                 metadata?.supportsReasoning == true ||
                 (metadata?.supportsReasoning != false && SolWebModelCatalog.isKnownReasoningModel(model))

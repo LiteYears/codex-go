@@ -1785,7 +1785,7 @@ private fun OrbitPasswordAuthForm(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (!githubErr.isNullOrBlank()) {
-                        Text(githubErr!!, style = SolType.Micro.copy(fontSize = 12.sp), color = palette.red)
+                        Text(ai.sol.next.i18n.SolLabels.show(githubErr!!), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.red)
                     }
                 }
             },
@@ -1969,7 +1969,7 @@ private fun OrbitPasswordAuthForm(
                         modifier = Modifier.fillMaxWidth().testTag("orbit-passcode-input"),
                     )
                     if (!passcodeErr.isNullOrBlank()) {
-                        Text(passcodeErr!!, style = SolType.Micro.copy(fontSize = 12.sp), color = palette.red)
+                        Text(ai.sol.next.i18n.SolLabels.show(passcodeErr!!), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.red)
                     }
                 }
             },
@@ -2264,7 +2264,7 @@ private fun EditDisplayNameDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (!err.isNullOrBlank()) {
-                    Text(err.orEmpty(), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.red)
+                    Text(ai.sol.next.i18n.SolLabels.show(err.orEmpty()), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.red)
                 }
             }
         },
@@ -2344,7 +2344,7 @@ private fun ChangePasswordDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (!err.isNullOrBlank()) {
-                    Text(err.orEmpty(), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.red)
+                    Text(ai.sol.next.i18n.SolLabels.show(err.orEmpty()), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.red)
                 }
             }
         },
@@ -2413,7 +2413,7 @@ private fun DeleteAccountConfirmDialog(
                     )
                 }
                 if (!err.isNullOrBlank()) {
-                    Text(err.orEmpty(), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.red)
+                    Text(ai.sol.next.i18n.SolLabels.show(err.orEmpty()), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.red)
                 }
             }
         },

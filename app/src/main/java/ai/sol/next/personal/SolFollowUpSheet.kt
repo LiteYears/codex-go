@@ -169,7 +169,7 @@ fun SolFollowUpSheet(app: SolNextApp, onDismiss: () -> Unit) {
             }
             if (uid.isBlank()) Text(t.signIn)
             else if (!loaded && !busy) {
-                Text(message,color=MaterialTheme.colorScheme.error)
+                Text(ai.sol.next.i18n.SolLabels.show(message),color=MaterialTheme.colorScheme.error)
                 OutlinedButton({message="";refresh++}) {Text(t("刷新","Refresh","Обновить"))}
             } else {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -181,7 +181,7 @@ fun SolFollowUpSheet(app: SolNextApp, onDismiss: () -> Unit) {
                     key(tab) {
                         LazyColumn(Modifier.fillMaxWidth().weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),
                             contentPadding=PaddingValues(bottom=24.dp)) {
-                            if(message.isNotBlank()) item {Text(message,color=MaterialTheme.colorScheme.primary)}
+                            if(message.isNotBlank()) item {Text(ai.sol.next.i18n.SolLabels.show(message),color=MaterialTheme.colorScheme.primary)}
                             if(visible.isEmpty()) item {
                                 WorkPanel(toned=true) {
                                     Text(if(tab==0)t("等报价、等材料、等确认","Quotes, files or confirmations","Счета, документы и согласования")

@@ -167,6 +167,6 @@ internal fun circleError(app:SolNextApp) {
             confirmButton={TextButton({busy?.cancel()}){Text(l("取消","Cancel","Отмена"))}})
     }
     if(notice.isNotEmpty())AlertDialog(onDismissRequest={notice=""},title={Text(l("选区线索","Local evidence","Сведения"))},
-        text={SelectionContainer { Text(notice,Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())) }},
+        text={SelectionContainer { Text(ai.sol.next.i18n.solTr(notice),Modifier.heightIn(max=360.dp).verticalScroll(rememberScrollState())) }},
         confirmButton={TextButton({notice=""}){Text(l("完成","Done","Готово"))}})
 }

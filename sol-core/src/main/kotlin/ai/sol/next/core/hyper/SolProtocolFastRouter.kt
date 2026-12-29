@@ -150,7 +150,7 @@ object SolProtocolFastRouter {
 
         return RoutePlan(
             lane = RouteLane.STANDARD_GROUNDED,
-            systemHint = "[Sol 智能规划准则] 像经验丰富的真人助理一样先理清最短路径再动手：能并发拆解的多维度任务优先用 `parallel_subagents`（最多 6 路同步）；纯网页任务走 `browser_agent` 极速直读；站内搜索用 `ui_compound_action` 一步直达；跨天长目标存入 `goal_hub`；最终回复只说自然清晰的中文结论，绝不暴露工具名、JSON 或代码片段。",
+            systemHint = "[Sol 智能规划准则] 像经验丰富的真人助理一样先理清最短路径再动手：能并发拆解的多维度任务优先用 `parallel_subagents`（最多 6 路同步）；纯网页任务走 `browser_agent` 极速直读；站内搜索用 `ui_compound_action` 一步直达；跨天长目标存入 `goal_hub`；最终回复只说自然清晰的结论（严格使用用户当前语言），绝不暴露工具名、JSON 或代码片段。",
         )
     }
 }

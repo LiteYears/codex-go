@@ -2,7 +2,7 @@
     android:id="@+id/sol_skydive_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:contentDescription="codex go 实时语音操控">
+    android:contentDescription="@string/skydive_widget_desc">
 
     <ImageView
         android:id="@android:id/background"

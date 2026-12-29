@@ -4,6 +4,7 @@
 
 package ai.sol.next.canvas.v8
 
+import ai.sol.next.i18n.solTr
 import ai.sol.next.SolNextApp
 import ai.sol.next.canvas.orbit.rememberOrbitPalette
 import ai.sol.next.core.hyper.SolSuperHubEngine
@@ -105,12 +106,12 @@ fun SolSuperHubSheet(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    text = "Sol 效率工坊",
+                    text = solTr("Sol 效率工坊", "Sol Productivity Hub"),
                     style = SolType.Title.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
                     color = palette.ink,
                 )
                 Text(
-                    text = "常用场景一键直达 · 灵感速记、长期目标与智能省流",
+                    text = solTr("常用场景一键直达 · 灵感速记、长期目标与智能省流", "Quick workflows · Spark notes, long-term goals & smart savings"),
                     style = SolType.Micro.copy(fontSize = 12.sp),
                     color = palette.ink3,
                 )
@@ -129,7 +130,11 @@ fun SolSuperHubSheet(
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    listOf("一键行动", "闪念与目标", "剪贴板与省流").forEachIndexed { idx, label ->
+                    listOf(
+                        solTr("一键行动", "Actions"),
+                        solTr("闪念与目标", "Notes & Goals"),
+                        solTr("剪贴板与省流", "Clipboard & Stats"),
+                    ).forEachIndexed { idx, label ->
                         val active = selectedTab == idx
                         Surface(
                             onClick = { selectedTab = idx },
@@ -236,12 +241,12 @@ fun SolSuperHubSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "灵感闪念盒（${notes.size} 条）",
+                                        text = solTr("灵感闪念盒（${notes.size} 条）", "Spark Notes (${notes.size})"),
                                         style = SolType.BodyStrong.copy(fontSize = 14.sp),
                                         color = palette.ink,
                                     )
                                     Text(
-                                        text = "本地离线极速记录，支持 #标签 检索",
+                                        text = solTr("本地离线极速记录，支持 #标签 检索", "Fast offline notes with #tag search"),
                                         style = SolType.Micro.copy(fontSize = 11.5.sp),
                                         color = palette.ink3,
                                     )
@@ -252,7 +257,7 @@ fun SolSuperHubSheet(
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                     ) {
                                         Text(
-                                            text = if (showAllNotes) "收起" else "查看全部",
+                                            text = if (showAllNotes) solTr("收起", "Collapse") else solTr("查看全部", "View all"),
                                             fontSize = 12.sp,
                                             color = palette.blue,
                                         )
@@ -266,7 +271,7 @@ fun SolSuperHubSheet(
                                 OutlinedTextField(
                                     value = quickSparkDraft,
                                     onValueChange = { quickSparkDraft = it },
-                                    placeholder = { Text("随手记一条灵感，支持 #标签…", fontSize = 12.5.sp) },
+                                    placeholder = { Text(solTr("随手记一条灵感，支持 #标签…", "Jot down an idea, supports #tags…"), fontSize = 12.5.sp) },
                                     singleLine = true,
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.weight(1f),
@@ -281,13 +286,13 @@ fun SolSuperHubSheet(
                                     },
                                     shape = SolShapes.Pill,
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                                ) { Text("速记", fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                                ) { Text(solTr("速记", "Save"), fontSize = 13.sp, maxLines = 1, softWrap = false) }
                             }
                             if (notes.isNotEmpty()) {
                                 OutlinedTextField(
                                     value = noteSearchQuery,
                                     onValueChange = { noteSearchQuery = it },
-                                    placeholder = { Text("搜索闪念或输入 #标签 过滤…", fontSize = 12.sp) },
+                                    placeholder = { Text(solTr("搜索闪念或输入 #标签 过滤…", "Search notes or filter by #tag…"), fontSize = 12.sp) },
                                     singleLine = true,
                                     trailingIcon = if (noteSearchQuery.isNotEmpty()) {
                                         {
@@ -295,7 +300,7 @@ fun SolSuperHubSheet(
                                                 onClick = { noteSearchQuery = "" },
                                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                             ) {
-                                                Text("清除", fontSize = 11.5.sp, color = palette.blue)
+                                                Text(solTr("清除", "Clear"), fontSize = 11.5.sp, color = palette.blue)
                                             }
                                         }
                                     } else {
@@ -344,13 +349,13 @@ fun SolSuperHubSheet(
                             }
                             if (notes.isEmpty()) {
                                 Text(
-                                    text = "还没有记录闪念，写下第一条想法吧。",
+                                    text = solTr("还没有记录闪念，写下第一条想法吧。", "No spark notes yet. Jot down your first thought."),
                                     style = SolType.Micro.copy(fontSize = 12.sp),
                                     color = palette.ink3,
                                 )
                             } else if (filteredNotes.isEmpty()) {
                                 Text(
-                                    text = "未找到匹配「$queryTrimmed」的闪念或 #标签。",
+                                    text = solTr("未找到匹配「$queryTrimmed」的闪念或 #标签。", "No notes or #tags matching \"$queryTrimmed\"."),
                                     style = SolType.Micro.copy(fontSize = 12.sp),
                                     color = palette.ink3,
                                 )
@@ -382,7 +387,7 @@ fun SolSuperHubSheet(
                                                 onClick = { app.superHub.deleteNote(n.id) },
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                             ) {
-                                                Text("删除", fontSize = 11.5.sp, color = palette.ink3)
+                                                Text(solTr("删除", "Delete"), fontSize = 11.5.sp, color = palette.ink3)
                                             }
                                         }
                                     }
@@ -409,12 +414,12 @@ fun SolSuperHubSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "长期目标追踪（${goals.size} 项）",
+                                        text = solTr("长期目标追踪（${goals.size} 项）", "Long-term Goals (${goals.size})"),
                                         style = SolType.BodyStrong.copy(fontSize = 14.sp),
                                         color = palette.ink,
                                     )
                                     Text(
-                                        text = "轻点目标推进进度，跨天持续跟进",
+                                        text = solTr("轻点目标推进进度，跨天持续跟进", "Tap a goal to advance progress across days"),
                                         style = SolType.Micro.copy(fontSize = 11.5.sp),
                                         color = palette.ink3,
                                     )
@@ -425,7 +430,7 @@ fun SolSuperHubSheet(
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                     ) {
                                         Text(
-                                            text = if (showAllGoals) "收起" else "查看全部",
+                                            text = if (showAllGoals) solTr("收起", "Collapse") else solTr("查看全部", "View all"),
                                             fontSize = 12.sp,
                                             color = palette.blue,
                                         )
@@ -439,7 +444,7 @@ fun SolSuperHubSheet(
                                 OutlinedTextField(
                                     value = quickGoalDraft,
                                     onValueChange = { quickGoalDraft = it },
-                                    placeholder = { Text("添加需要持续跟进的目标…", fontSize = 12.5.sp) },
+                                    placeholder = { Text(solTr("添加需要持续跟进的目标…", "Add a goal to track…"), fontSize = 12.5.sp) },
                                     singleLine = true,
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.weight(1f),
@@ -453,11 +458,11 @@ fun SolSuperHubSheet(
                                     },
                                     shape = SolShapes.Pill,
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                                ) { Text("添加", fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                                ) { Text(solTr("添加", "Add"), fontSize = 13.sp, maxLines = 1, softWrap = false) }
                             }
                             if (goals.isEmpty()) {
                                 Text(
-                                    text = "暂无追踪中的长期目标，添加一项让 Sol 持续提醒与协助。",
+                                    text = solTr("暂无追踪中的长期目标，添加一项让 Sol 持续提醒与协助。", "No active long-term goals yet. Add one so Sol can keep following up."),
                                     style = SolType.Micro.copy(fontSize = 12.sp),
                                     color = palette.ink3,
                                 )
@@ -487,7 +492,7 @@ fun SolSuperHubSheet(
                                                 modifier = Modifier.weight(1f),
                                             )
                                             Text(
-                                                text = if (g.completed) "已完成" else "推进",
+                                                text = if (g.completed) solTr("已完成", "Done") else solTr("推进", "Advance"),
                                                 style = SolType.Micro.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                                                 color = if (g.completed) palette.green else palette.onBlueContainer,
                                                 maxLines = 1,
@@ -501,7 +506,7 @@ fun SolSuperHubSheet(
                                                 onClick = { app.superHub.deleteGoal(g.id) },
                                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                                             ) {
-                                                Text("删除", fontSize = 11.5.sp, color = palette.ink3)
+                                                Text(solTr("删除", "Delete"), fontSize = 11.5.sp, color = palette.ink3)
                                             }
                                         }
                                     }
@@ -524,12 +529,12 @@ fun SolSuperHubSheet(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
-                                text = "智能剪贴板助手",
+                                text = solTr("智能剪贴板助手", "Smart Clipboard Assistant"),
                                 style = SolType.BodyStrong.copy(fontSize = 14.5.sp),
                                 color = palette.ink,
                             )
                             Text(
-                                text = "尊重系统隐私，仅在你主动点击下方按钮时读取剪贴板，自动识别网页链接、快递单号、验证码或外语段落。",
+                                text = solTr("尊重系统隐私，仅在你主动点击下方按钮时读取剪贴板，自动识别网页链接、快递单号、验证码或外语段落。", "Privacy-first: reads clipboard only when you tap below to detect links, tracking numbers, codes, or foreign text."),
                                 style = SolType.Micro.copy(fontSize = 12.sp, lineHeight = 17.sp),
                                 color = palette.ink3,
                             )
@@ -547,7 +552,7 @@ fun SolSuperHubSheet(
                                     .fillMaxWidth()
                                     .testTag("super-hub-read-clipboard-btn"),
                             ) {
-                                Text("读取并智能分析剪贴板", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text(solTr("读取并智能分析剪贴板", "Read & analyze clipboard"), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                             }
 
                             val suggestion = clipSuggestion
@@ -568,7 +573,7 @@ fun SolSuperHubSheet(
                                             verticalArrangement = Arrangement.spacedBy(3.dp),
                                         ) {
                                             Text(
-                                                text = "识别结果 · ${suggestion.badge}",
+                                                text = solTr("识别结果 · ${ai.sol.next.i18n.SolLabels.show(suggestion.badge)}", "Detected · ${ai.sol.next.i18n.SolLabels.show(suggestion.badge)}"),
                                                 style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold),
                                                 color = palette.onBlueContainer,
                                             )
@@ -594,7 +599,7 @@ fun SolSuperHubSheet(
                                 }
                             } else if (clipChecked) {
                                 Text(
-                                    text = "当前剪贴板为空或暂无可自动识别内容，复制链接、单号或外语段落后再点一次即可。",
+                                    text = solTr("当前剪贴板为空或暂无可自动识别内容，复制链接、单号或外语段落后再点一次即可。", "Clipboard is empty or has no recognized content. Copy a link, tracking number, or foreign text and try again."),
                                     style = SolType.Micro.copy(fontSize = 12.sp, lineHeight = 17.sp),
                                     color = palette.ink3,
                                 )
@@ -615,12 +620,12 @@ fun SolSuperHubSheet(
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "智能省流与加速统计",
+                                    text = solTr("智能省流与加速统计", "Smart Savings & Speed Stats"),
                                     style = SolType.BodyStrong.copy(fontSize = 14.5.sp),
                                     color = palette.ink,
                                 )
                                 Text(
-                                    text = "常用计算、问答复用与长任务上下文均由本机自动优化提速",
+                                    text = solTr("常用计算、问答复用与长任务上下文均由本机自动优化提速", "Common calculations, cached answers & long contexts are optimized on-device"),
                                     style = SolType.Micro.copy(fontSize = 11.5.sp),
                                     color = palette.ink3,
                                 )
@@ -629,10 +634,10 @@ fun SolSuperHubSheet(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                HubStat("智能直达次数", "$directHits", palette.blue, palette.ink2)
-                                HubStat("本地秒算", "${tokenStats.zeroTokenHits}", palette.green, palette.ink2)
-                                HubStat("智能缓存", "${tokenStats.cacheHits}", palette.ink, palette.ink2)
-                                HubStat("精简次数", tokenStats.compactionsRun.toString(), palette.green, palette.ink2)
+                                HubStat(solTr("智能直达次数", "Smart Hits"), "$directHits", palette.blue, palette.ink2)
+                                HubStat(solTr("本地秒算", "Instant Local"), "${tokenStats.zeroTokenHits}", palette.green, palette.ink2)
+                                HubStat(solTr("智能缓存", "Smart Cache"), "${tokenStats.cacheHits}", palette.ink, palette.ink2)
+                                HubStat(solTr("精简次数", "Compactions"), tokenStats.compactionsRun.toString(), palette.green, palette.ink2)
                             }
                         }
                     }

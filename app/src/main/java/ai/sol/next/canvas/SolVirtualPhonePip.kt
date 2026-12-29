@@ -896,7 +896,7 @@ private fun HiddenPipPill(
             Icon(SolIcons.Phone, null, Modifier.size(14.dp), tint = colors.accent)
         }
         Text(
-            text = if (needsAttention) "等你处理" else "显示画面",
+            text = ai.sol.next.i18n.solTr(if (needsAttention) "等你处理" else "显示画面"),
             style = SolType.Hint.copy(fontWeight = FontWeight.SemiBold),
             color = if (needsAttention) colors.warn else colors.ink,
         )
@@ -1547,7 +1547,7 @@ private fun FloatingVirtualPhonePip(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             ) {
                                 Text(
-                                    text = if (expanded) "🔒 受安全保护（验证码/支付页）" else "🔒 安全保护",
+                                    text = ai.sol.next.i18n.solTr(if (expanded) "🔒 受安全保护（验证码/支付页）" else "🔒 安全保护"),
                                     style = SolType.Micro.copy(fontWeight = FontWeight.SemiBold),
                                     color = colors.warn,
                                     textAlign = TextAlign.Center,
@@ -1615,14 +1615,14 @@ private fun FloatingVirtualPhonePip(
                                     tint = colors.accent,
                                 )
                                 Text(
-                                    text = when {
+                                    text = ai.sol.next.i18n.solTr(when {
                                         isReadOnlyMirror && expanded -> "只读镜像待命中"
                                         isReadOnlyMirror -> "只读镜像"
                                         statusBanner != null && expanded -> statusBanner
                                         frameLabel != null -> frameLabel
                                         expanded -> "独立虚拟屏已就绪"
                                         else -> "虚拟屏就绪"
-                                    },
+                                    }),
                                     style = SolType.Micro.copy(fontWeight = FontWeight.SemiBold),
                                     color = colors.ink,
                                     textAlign = TextAlign.Center,
@@ -1630,11 +1630,11 @@ private fun FloatingVirtualPhonePip(
                                 )
                                 if (expanded) {
                                     Text(
-                                        text = if (isReadOnlyMirror) {
+                                        text = ai.sol.next.i18n.solTr(if (isReadOnlyMirror) {
                                             "切至目标应用后自动采集画面（防镜中镜） · 连接无线调试可解锁直接触控"
                                         } else {
                                             "下达任务后将在此独立运行，不打扰主屏"
-                                        },
+                                        }),
                                         style = SolType.Micro.copy(fontSize = 10.5.sp, lineHeight = 14.sp),
                                         color = colors.ink2,
                                         textAlign = TextAlign.Center,
@@ -2452,7 +2452,7 @@ private fun PipLiveFrameViewport(
             // 3. Honest Read-Only Mirror Indicator in expanded no-ADB mode
             if (expanded && !isTouchInteractive && !sharing) {
                 Text(
-                    text = if (isReadOnlyMirror) "只读镜像 · 不可触控" else "只读预览 · 连接无线调试可触控",
+                    text = ai.sol.next.i18n.solTr(if (isReadOnlyMirror) "只读镜像 · 不可触控" else "只读预览 · 连接无线调试可触控"),
                     style = SolType.Micro.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
                     color = Color.White,
                     modifier = Modifier

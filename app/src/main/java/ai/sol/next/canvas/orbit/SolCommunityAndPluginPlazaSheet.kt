@@ -1821,7 +1821,7 @@ private fun SolBumpToBefriendModal(
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(peer.displayName, style = SolType.BodyStrong.copy(fontSize = 13.5.sp), color = palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${peer.handle} · 信号 ${peer.rssi} dBm", style = SolType.Micro.copy(fontSize = 11.sp), color = palette.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("${peer.handle} · " + ai.sol.next.i18n.solTr("信号 ${peer.rssi} dBm", "Signal ${peer.rssi} dBm"), style = SolType.Micro.copy(fontSize = 11.sp), color = palette.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     Spacer(Modifier.width(8.dp))
                                     Text(

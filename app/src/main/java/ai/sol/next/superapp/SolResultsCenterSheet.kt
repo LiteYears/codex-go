@@ -167,11 +167,11 @@ fun SolResultsCenterSheet(app:SolNextApp,onDismiss:()->Unit) {
             }
             if(visibleFiles.isEmpty() && selected==null)item {
                 WorkPanel {
-                    Text(when(receiptLanguage){
+                    Text(ai.sol.next.i18n.solTr(when(receiptLanguage){
                         "en"->if(search.isBlank())"Saved and imported files will appear here." else "No matching files"
                         "ru"->if(search.isBlank())"Здесь появятся сохранённые и импортированные файлы." else "Файлы не найдены"
                         else->if(search.isBlank())"保存或导入的文件会出现在这里。" else "没有匹配的文件"
-                    },style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    }),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             items(visibleFiles,key={it.id}) { file ->
@@ -211,7 +211,7 @@ fun SolResultsCenterSheet(app:SolNextApp,onDismiss:()->Unit) {
                     if(current.name.endsWith(".csv",true))Button(enabled=!busy,onClick={launch {
                         output=manager.auditResult(current.id).report();auditFile=current.id
                     }}){Text(ai.sol.next.i18n.SolLabels.show("核对报销 CSV"))}
-                    Text(when(receiptLanguage){"en"->"Use amount, currency, date and invoice columns. For images or PDFs, open Receipt review. Export XLSX to CSV first.";"ru"->"Столбцы amount, currency, date и invoice. Изображения и PDF доступны в проверке чеков. XLSX сначала экспортируйте в CSV.";else->"CSV 使用金额、币种、日期、票据号列。图片和 PDF 请使用图片票据核对，XLSX 请先导出 CSV。"},style=MaterialTheme.typography.bodySmall)
+                    Text(ai.sol.next.i18n.solTr(when(receiptLanguage){"en"->"Use amount, currency, date and invoice columns. For images or PDFs, open Receipt review. Export XLSX to CSV first.";"ru"->"Столбцы amount, currency, date и invoice. Изображения и PDF доступны в проверке чеков. XLSX сначала экспортируйте в CSV.";else->"CSV 使用金额、币种、日期、票据号列。图片和 PDF 请使用图片票据核对，XLSX 请先导出 CSV。"}),style=MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -232,7 +232,7 @@ fun SolResultsCenterSheet(app:SolNextApp,onDismiss:()->Unit) {
             }
             items(versionIssues,key={"issue/"+it.id}) { issue ->
                 Column(Modifier.fillMaxWidth().padding(vertical=6.dp)) {
-                    Text(solUi("版本 ${issue.id.take(8)} 无法读取 · ${issue.reason}"),color=MaterialTheme.colorScheme.error)
+                    Text(ai.sol.next.i18n.SolLabels.tr("版本 ${issue.id.take(8)} 无法读取 · ${issue.reason}", "Version ${issue.id.take(8)} unreadable · ${ai.sol.next.i18n.SolLabels.show(issue.reason)}"),color=MaterialTheme.colorScheme.error)
                     Text(ai.sol.next.i18n.SolLabels.show("其他有效版本仍可使用。删除损坏记录不会修改当前文件。"),style=MaterialTheme.typography.bodySmall)
                     if(issue.id.matches(Regex("[a-f0-9-]{36}")))TextButton(enabled=!busy,onClick={removingIssue=issue}){Text(ai.sol.next.i18n.SolLabels.show("删除此损坏版本"))}
                 }
@@ -253,6 +253,6 @@ fun SolResultsCenterSheet(app:SolNextApp,onDismiss:()->Unit) {
             item {Spacer(Modifier.height(28.dp))}
         }
     }
-    removingIssue?.let { issue -> AlertDialog(onDismissRequest={removingIssue=null},title={Text(ai.sol.next.i18n.SolLabels.show("删除损坏版本"))},text={Text(solUi("只清理版本 ${issue.id.take(8)} 的记录与残留快照，保留当前文件及其他版本。"))},confirmButton={TextButton(onClick={removingIssue=null;launch {withContext(Dispatchers.IO){check(currentSession());history.remove(issue.id)};message="已清理损坏版本"}}){Text(ai.sol.next.i18n.SolLabels.show("删除"))}},dismissButton={TextButton(onClick={removingIssue=null}){Text(ai.sol.next.i18n.SolLabels.show("取消"))}}) }
-    deleting?.let { version -> AlertDialog(onDismissRequest={deleting=null},title={Text(ai.sol.next.i18n.SolLabels.show("删除历史版本"))},text={Text(solUi("将删除 ${version.name} 的这一份快照。当前文件保持原样。"))},confirmButton={TextButton(onClick={deleting=null;launch {withContext(Dispatchers.IO){check(currentSession());history.remove(version.id)};message="已删除该版本"}}){Text(ai.sol.next.i18n.SolLabels.show("删除"))}},dismissButton={TextButton(onClick={deleting=null}){Text(ai.sol.next.i18n.SolLabels.show("取消"))}}) }
+    removingIssue?.let { issue -> AlertDialog(onDismissRequest={removingIssue=null},title={Text(ai.sol.next.i18n.SolLabels.show("删除损坏版本"))},text={Text(ai.sol.next.i18n.SolLabels.tr("只清理版本 ${issue.id.take(8)} 的记录与残留快照，保留当前文件及其他版本。", "Only removes records and leftover snapshot for version ${issue.id.take(8)}. Current file and other versions are kept."))},confirmButton={TextButton(onClick={removingIssue=null;launch {withContext(Dispatchers.IO){check(currentSession());history.remove(issue.id)};message="已清理损坏版本"}}){Text(ai.sol.next.i18n.SolLabels.show("删除"))}},dismissButton={TextButton(onClick={removingIssue=null}){Text(ai.sol.next.i18n.SolLabels.show("取消"))}}) }
+    deleting?.let { version -> AlertDialog(onDismissRequest={deleting=null},title={Text(ai.sol.next.i18n.SolLabels.show("删除历史版本"))},text={Text(ai.sol.next.i18n.SolLabels.tr("将删除 ${version.name} 的这一份快照。当前文件保持原样。", "Deletes this snapshot of ${version.name}. The current file stays unchanged."))},confirmButton={TextButton(onClick={deleting=null;launch {withContext(Dispatchers.IO){check(currentSession());history.remove(version.id)};message="已删除该版本"}}){Text(ai.sol.next.i18n.SolLabels.show("删除"))}},dismissButton={TextButton(onClick={deleting=null}){Text(ai.sol.next.i18n.SolLabels.show("取消"))}}) }
 }

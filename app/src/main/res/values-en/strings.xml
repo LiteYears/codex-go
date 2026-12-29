@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">codex go</string>
+    <string name="a11y_service_label">codex go assistive controls</string>
+    <string name="a11y_service_desc">Helps read the current screen and tap, swipe, or type on your instructions.</string>
+    <string name="process_text_label">Send to codex go</string>
+    <string name="quick_tile_label">codex go</string>
+    <string name="widget_label">codex go voice companion</string>
+    <string name="device_admin_label">codex go · Lock screen</string>
+    <string name="device_admin_desc">Allows codex go to lock the screen when you ask. Optional; disable in Device admin apps before uninstalling.</string>
+    <string name="widget_next_sub">Tap to speak · Your AI action companion</string>
+    <string name="widget_next_talk">Speak ›</string>
+    <string name="skydive_widget_desc">codex go live voice control</string>
+</resources>

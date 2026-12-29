@@ -127,7 +127,7 @@ internal object MobileScreenShare {
             context.startActivity(intent)
         } catch (_: Exception) {
             finish(id)
-            Toast.makeText(app, "请在 codex go 中重新发起屏幕共享", Toast.LENGTH_SHORT).show()
+            Toast.makeText(app, ai.sol.next.i18n.SolLabels.tr("请在 codex go 中重新发起屏幕共享", "Please restart screen sharing in codex go"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -193,7 +193,7 @@ internal class MobileShareConsentActivity : Activity() {
             startActivityForResult(manager.createScreenCaptureIntent(), 1)
         } catch (_: Exception) {
             MobileScreenShare.finish(id)
-            Toast.makeText(this, "系统暂时无法启动屏幕共享", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, ai.sol.next.i18n.SolLabels.tr("系统暂时无法启动屏幕共享", "System could not start screen sharing right now"), Toast.LENGTH_SHORT).show()
             finish()
         }
     }
@@ -207,7 +207,7 @@ internal class MobileShareConsentActivity : Activity() {
                 handedOff = startForegroundService(service) != null
             }
         } catch (_: Exception) {
-            Toast.makeText(this, "无法启动屏幕共享服务", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, ai.sol.next.i18n.SolLabels.tr("无法启动屏幕共享服务", "Unable to start screen sharing service"), Toast.LENGTH_SHORT).show()
         } finally {
             if (!handedOff) MobileScreenShare.finish(id)
             finish()
@@ -282,7 +282,7 @@ internal class MobileScreenShareService : Service() {
         } catch (_: Exception) {
             MobileScreenShare.finish(ticket)
             shutdown()
-            Toast.makeText(this, "未能共享屏幕，请重新授权", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, ai.sol.next.i18n.SolLabels.tr("未能共享屏幕，请重新授权", "Screen sharing failed. Please grant permission again."), Toast.LENGTH_SHORT).show()
         }
         return START_NOT_STICKY
     }

@@ -321,8 +321,8 @@ fun SolDawnTaskExecutionScreen(
     val pctText = "${(animatedProgress * 100).toInt()}%"
     val progressStepLabel = when {
         !isRunning && !isStopped && displayError.isNullOrBlank() && displayReply.isNotBlank() -> "$totalPhases / $totalPhases"
-        isStopped -> "已停在第 $currentStepNum / $totalPhases 步"
-        isRunning -> "第 $currentStepNum / $totalPhases 步"
+        isStopped -> ai.sol.next.i18n.SolLabels.tr("已停在第 $currentStepNum / $totalPhases 步", "Stopped at step $currentStepNum / $totalPhases")
+        isRunning -> ai.sol.next.i18n.SolLabels.tr("第 $currentStepNum / $totalPhases 步", "Step $currentStepNum / $totalPhases")
         else -> "$completedPhases / $totalPhases"
     }
 
@@ -435,7 +435,13 @@ fun SolDawnTaskExecutionScreen(
                         }
                         if (hasTask) {
                             DropdownMenuItem(
-                                text = { Text(if (isPinned) "取消常用" else "存为常用", style = SolType.Body.copy(fontSize = 14.5.sp), color = DawnInk) },
+                                text = {
+                                    Text(
+                                        if (isPinned) ai.sol.next.i18n.SolLabels.tr("取消常用", "Remove shortcut") else ai.sol.next.i18n.SolLabels.tr("存为常用", "Pin shortcut"),
+                                        style = SolType.Body.copy(fontSize = 14.5.sp),
+                                        color = DawnInk,
+                                    )
+                                },
                                 onClick = {
                                     menuExpanded = false
                                     onTogglePinShortcut(displayIntent)
@@ -445,7 +451,7 @@ fun SolDawnTaskExecutionScreen(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    if (archivedReportCount > 0) "历史任务报告档案 ($archivedReportCount)" else "历史任务报告档案",
+                                    if (archivedReportCount > 0) ai.sol.next.i18n.SolLabels.tr("历史任务报告档案 ($archivedReportCount)", "Archived task reports ($archivedReportCount)") else ai.sol.next.i18n.SolLabels.tr("历史任务报告档案", "Archived task reports"),
                                     style = SolType.Body.copy(fontSize = 14.5.sp),
                                     color = DawnRoyalBlue,
                                 )
@@ -476,7 +482,7 @@ fun SolDawnTaskExecutionScreen(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    if (keepScreenOn) "任务常亮屏：已开启" else "任务常亮屏：已关闭",
+                                    if (keepScreenOn) ai.sol.next.i18n.SolLabels.tr("任务常亮屏：已开启", "Keep screen on: On") else ai.sol.next.i18n.SolLabels.tr("任务常亮屏：已关闭", "Keep screen on: Off"),
                                     style = SolType.Body.copy(fontSize = 14.5.sp),
                                     color = if (keepScreenOn) DawnRoyalBlue else DawnInk,
                                 )
@@ -489,7 +495,7 @@ fun SolDawnTaskExecutionScreen(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    if (touchGuard) "防误触保护：已开启" else "防误触保护：已关闭",
+                                    if (touchGuard) ai.sol.next.i18n.SolLabels.tr("防误触保护：已开启", "Touch guard: On") else ai.sol.next.i18n.SolLabels.tr("防误触保护：已关闭", "Touch guard: Off"),
                                     style = SolType.Body.copy(fontSize = 14.5.sp),
                                     color = if (touchGuard) DawnRoyalBlue else DawnInk,
                                 )
@@ -591,7 +597,7 @@ fun SolDawnTaskExecutionScreen(
                                             .padding(horizontal = 12.dp, vertical = 7.dp),
                                     ) {
                                         Text(
-                                            text = if (idx == persistedTurns.lastIndex) "第 $roundNum 轮 · 最新" else "第 $roundNum 轮",
+                                            text = if (idx == persistedTurns.lastIndex) ai.sol.next.i18n.SolLabels.tr("第 $roundNum 轮 · 最新", "Round $roundNum · Latest") else ai.sol.next.i18n.SolLabels.tr("第 $roundNum 轮", "Round $roundNum"),
                                             style = SolType.Micro.copy(
                                                 fontSize = 12.sp,
                                                 fontWeight = if (isCurrentSelected) FontWeight.SemiBold else FontWeight.Medium,
@@ -610,7 +616,7 @@ fun SolDawnTaskExecutionScreen(
                                         .padding(horizontal = 12.dp, vertical = 7.dp),
                                 ) {
                                     Text(
-                                        text = if (archivedReportCount > 0) "全部报告 ($archivedReportCount)" else "报告档案",
+                                        text = if (archivedReportCount > 0) ai.sol.next.i18n.SolLabels.tr("全部报告 ($archivedReportCount)", "All reports ($archivedReportCount)") else ai.sol.next.i18n.SolLabels.tr("报告档案", "Reports"),
                                         style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                                         color = DawnRoyalBlue,
                                     )
@@ -779,7 +785,7 @@ fun SolDawnTaskExecutionScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
                                         Text(
-                                            text = if (askPrompt.needManualAction) "需要你配合操作 · 任务已安全保活" else "Sol 需要你的回复 · 回复后原地继续",
+                                            text = if (askPrompt.needManualAction) ai.sol.next.i18n.SolLabels.tr("需要你配合操作 · 任务已安全保活", "Manual action needed · Task kept alive") else ai.sol.next.i18n.SolLabels.tr("Sol 需要你的回复 · 回复后原地继续", "Sol needs your reply · Will resume here"),
                                             style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                                             color = DawnAmber,
                                         )
@@ -989,7 +995,7 @@ fun SolDawnTaskExecutionScreen(
                                         text = when {
                                             !displayError.isNullOrBlank() -> i18nRep.taskErrorTitle
                                             isStopped -> i18nRep.taskStoppedTitle
-                                            viewingHistoricalRound -> "第 $selectedRoundIndex 轮历史报告"
+                                            viewingHistoricalRound -> ai.sol.next.i18n.SolLabels.tr("第 $selectedRoundIndex 轮历史报告", "Round $selectedRoundIndex Report")
                                             isPartialReport -> i18nRep.statusPartial
                                             else -> i18nRep.taskReport
                                         },
@@ -999,7 +1005,7 @@ fun SolDawnTaskExecutionScreen(
                                     )
                                     if (!isRunning && displayError.isNullOrBlank() && !isStopped) {
                                         Text(
-                                            text = if (isPartialReport) "可接着往下查" else "执行结果已生成",
+                                            text = if (isPartialReport) ai.sol.next.i18n.SolLabels.tr("可接着往下查", "Can continue searching") else ai.sol.next.i18n.SolLabels.tr("执行结果已生成", "Result ready"),
                                             style = SolType.Micro.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                                             color = if (isPartialReport) DawnAmber else DawnEmerald,
                                             modifier = Modifier
@@ -1033,7 +1039,7 @@ fun SolDawnTaskExecutionScreen(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
-                                                if (needsKey) "去配置 API" else "从中断处继续",
+                                                if (needsKey) ai.sol.next.i18n.SolLabels.tr("去配置 API", "Configure API") else ai.sol.next.i18n.SolLabels.tr("从中断处继续", "Resume from here"),
                                                 style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                                                 color = Color.White,
                                             )
@@ -1098,7 +1104,7 @@ fun SolDawnTaskExecutionScreen(
                                                             val res = solApp.fileAssistant.saveEntryToPhoneGallery(att.fileId)
                                                             android.widget.Toast.makeText(
                                                                 ctx,
-                                                                if (res.isSuccess) "✓ 已保存到手机相册" else "保存失败：${res.exceptionOrNull()?.message ?: "文件不存在"}",
+                                                                if (res.isSuccess) ai.sol.next.i18n.SolLabels.tr("✓ 已保存到手机相册", "✓ Saved to Photos") else ai.sol.next.i18n.SolLabels.tr("保存失败：${res.exceptionOrNull()?.message ?: "文件不存在"}", "Save failed: ${res.exceptionOrNull()?.message ?: "File not found"}"),
                                                                 android.widget.Toast.LENGTH_SHORT,
                                                             ).show()
                                                         }
@@ -1287,7 +1293,7 @@ fun SolDawnTaskExecutionScreen(
                                                 }
                                                 if (displayIntent.isNotBlank()) {
                                                     Text(
-                                                        if (isPinned) "已存常用" else "存为常用",
+                                                        if (isPinned) ai.sol.next.i18n.SolLabels.tr("已存常用", "Pinned") else ai.sol.next.i18n.SolLabels.tr("存为常用", "Pin shortcut"),
                                                         style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                                                         color = if (isPinned) DawnEmerald else DawnInk2,
                                                         modifier = Modifier
@@ -1357,13 +1363,13 @@ fun SolDawnTaskExecutionScreen(
                             ) {
                                 DawnMiniClockDot(color = DawnRoyalBlue)
                                 Text(
-                                    text = if (isRunning) "执行步骤" else "执行步骤（共 ${rawHumanSteps.size.coerceAtLeast(phases.size)} 步）",
+                                    text = if (isRunning) ai.sol.next.i18n.SolLabels.tr("执行步骤", "Steps") else ai.sol.next.i18n.SolLabels.tr("执行步骤（共 ${rawHumanSteps.size.coerceAtLeast(phases.size)} 步）", "Steps (${rawHumanSteps.size.coerceAtLeast(phases.size)} total)"),
                                     style = SolType.BodyStrong.copy(fontSize = 13.5.sp),
                                     color = DawnInk,
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text(
-                                    text = if (stepsExpanded) "收起 ▴" else "展开详情 ▾",
+                                    text = if (stepsExpanded) ai.sol.next.i18n.SolLabels.tr("收起 ▴", "Collapse ▴") else ai.sol.next.i18n.SolLabels.tr("展开详情 ▾", "Expand details ▾"),
                                     style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                                     color = DawnRoyalBlue,
                                 )
@@ -1401,7 +1407,7 @@ fun SolDawnTaskExecutionScreen(
                                         ) {
                                             PhaseIndicatorDot(phase.state)
                                             Text(
-                                                text = phase.title,
+                                                text = ai.sol.next.i18n.SolLabels.show(phase.title),
                                                 style = SolType.Body.copy(
                                                     fontSize = 14.5.sp,
                                                     fontWeight = if (phase.state == StepPhaseState.ACTIVE) FontWeight.SemiBold else FontWeight.Normal,
@@ -1440,7 +1446,7 @@ fun SolDawnTaskExecutionScreen(
                                                             color = if (done) DawnEmerald else DawnInk3,
                                                         )
                                                         Text(
-                                                            text = subTitle,
+                                                            text = ai.sol.next.i18n.SolLabels.show(subTitle),
                                                             style = SolType.Caption.copy(fontSize = 13.sp),
                                                             color = if (done) DawnInk2 else DawnInk3,
                                                             maxLines = 1,
@@ -1508,7 +1514,7 @@ fun SolDawnTaskExecutionScreen(
                                             color = DawnInk3,
                                         )
                                         Text(
-                                            text = entry.text,
+                                            text = ai.sol.next.i18n.SolLabels.show(entry.text),
                                             style = SolType.Caption.copy(fontSize = 13.sp, lineHeight = 18.sp),
                                             color = DawnInk,
                                             modifier = Modifier.weight(1f),
@@ -1569,7 +1575,7 @@ fun SolDawnTaskExecutionScreen(
                                 text = voiceState.partialUserText.ifBlank {
                                     voiceState.errorMessage?.takeIf { it.isNotBlank() }
                                         ?: voiceState.statusPrompt.ifBlank {
-                                            if (isRunning) "请直接说出需要调整的要求…" else "请说出下一步操作指令…"
+                                            if (isRunning) ai.sol.next.i18n.SolLabels.tr("请直接说出需要调整的要求…", "Speak your adjustment…") else ai.sol.next.i18n.SolLabels.tr("请说出下一步操作指令…", "Speak your next instruction…")
                                         }
                                 },
                                 style = SolType.Caption.copy(fontSize = 13.sp),
@@ -1579,7 +1585,7 @@ fun SolDawnTaskExecutionScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = if (voiceState.canCommitRecording && voiceState.partialUserText.isNotBlank()) "发送" else "停止",
+                                text = if (voiceState.canCommitRecording && voiceState.partialUserText.isNotBlank()) ai.sol.next.i18n.SolLabels.tr("发送", "Send") else ai.sol.next.i18n.SolLabels.tr("停止", "Stop"),
                                 style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                                 color = DawnRoyalBlue,
                                 modifier = Modifier
@@ -1628,10 +1634,10 @@ fun SolDawnTaskExecutionScreen(
                             DawnGlyph(DawnGlyphKind.MIC, if (voiceActive) Color.White else DawnRoyalBlue, 16.dp)
                             Text(
                                 text = when {
-                                    voiceState.canCommitRecording && voiceState.partialUserText.isNotBlank() -> "发送"
-                                    voiceActive -> "聆听中"
-                                    isRunning -> "语音调整"
-                                    else -> "继续说"
+                                    voiceState.canCommitRecording && voiceState.partialUserText.isNotBlank() -> ai.sol.next.i18n.SolLabels.tr("发送", "Send")
+                                    voiceActive -> ai.sol.next.i18n.SolLabels.tr("聆听中", "Listening")
+                                    isRunning -> ai.sol.next.i18n.SolLabels.tr("语音调整", "Voice steer")
+                                    else -> ai.sol.next.i18n.SolLabels.tr("继续说", "Speak")
                                 },
                                 style = SolType.Micro.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                                 color = if (voiceActive) Color.White else DawnRoyalBlue,
@@ -1652,7 +1658,7 @@ fun SolDawnTaskExecutionScreen(
                             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                                 if (followUpInput.isEmpty()) {
                                     Text(
-                                        text = if (isRunning) "输入实时调整要求…" else "输入下一步指令（如：找个卖5090的商家）",
+                                        text = if (isRunning) ai.sol.next.i18n.SolLabels.tr("输入实时调整要求…", "Steer this task…") else ai.sol.next.i18n.SolLabels.tr("输入下一步指令（如：找个卖5090的商家）", "Next instruction…"),
                                         style = SolType.Body.copy(fontSize = 13.5.sp),
                                         color = DawnInk3,
                                         maxLines = 1,
@@ -1781,9 +1787,9 @@ private fun DawnInlineVirtualScreenCard(
                     }
                     Text(
                         text = when {
-                            status.active -> "虚拟屏运行中 · 不打扰主屏"
-                            status.ready -> "虚拟屏已就绪"
-                            else -> "主屏执行"
+                            status.active -> ai.sol.next.i18n.SolLabels.tr("虚拟屏运行中 · 不打扰主屏", "Virtual screen running · Main screen free")
+                            status.ready -> ai.sol.next.i18n.SolLabels.tr("虚拟屏已就绪", "Virtual screen ready")
+                            else -> ai.sol.next.i18n.SolLabels.tr("主屏执行", "Running on main screen")
                         },
                         style = SolType.BodyStrong.copy(fontSize = 13.5.sp),
                         color = DawnInk,
@@ -1792,10 +1798,10 @@ private fun DawnInlineVirtualScreenCard(
                 }
                 Text(
                     text = when {
-                        status.active && localizedApp.isNotBlank() -> "当前应用：$localizedApp"
-                        status.active -> "任务正在后台独立屏幕中操作"
-                        status.ready -> if (taskRunning) "本次任务在主屏执行" else "下个任务将默认在后台虚拟屏执行"
-                        else -> "未连接虚拟屏，可在 设置 › 权限管理 开启"
+                        status.active && localizedApp.isNotBlank() -> ai.sol.next.i18n.SolLabels.tr("当前应用：$localizedApp", "App: ${ai.sol.next.i18n.SolLabels.show(localizedApp)}")
+                        status.active -> ai.sol.next.i18n.SolLabels.tr("任务正在后台独立屏幕中操作", "Running in background virtual display")
+                        status.ready -> if (taskRunning) ai.sol.next.i18n.SolLabels.tr("本次任务在主屏执行", "This task runs on the main screen") else ai.sol.next.i18n.SolLabels.tr("下个任务将默认在后台虚拟屏执行", "Next task defaults to background virtual display")
+                        else -> ai.sol.next.i18n.SolLabels.tr("未连接虚拟屏，可在 设置 › 权限管理 开启", "Virtual display disconnected · Enable in Settings › Permissions")
                     },
                     style = SolType.Micro.copy(fontSize = 11.5.sp),
                     color = DawnInk2,
@@ -1814,9 +1820,9 @@ private fun DawnInlineVirtualScreenCard(
                 ) {
                     Text(
                         text = when {
-                            status.active && expanded -> "收起预览"
-                            status.active -> "实时画面"
-                            else -> "启动"
+                            status.active && expanded -> ai.sol.next.i18n.SolLabels.tr("收起预览", "Hide preview")
+                            status.active -> ai.sol.next.i18n.SolLabels.tr("实时画面", "Live view")
+                            else -> ai.sol.next.i18n.SolLabels.tr("启动", "Launch")
                         },
                         style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                         color = DawnRoyalBlue,
@@ -2065,7 +2071,7 @@ private fun DawnLightGenUiCard(
                             .padding(horizontal = 10.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(act.label, style = SolType.Micro.copy(fontWeight = FontWeight.SemiBold), color = DawnRoyalBlue, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(ai.sol.next.i18n.solTr(act.label), style = SolType.Micro.copy(fontWeight = FontWeight.SemiBold), color = DawnRoyalBlue, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -2330,7 +2336,7 @@ internal fun humanizeExecutionStep(raw: String): String? {
 }
 
 private fun extractCleanSteps(logs: List<String>): List<String> {
-    val rawHuman = logs.mapNotNull(::humanizeExecutionStep)
+    val rawHuman = logs.mapNotNull(::humanizeExecutionStep).map { ai.sol.next.i18n.SolLabels.show(it) }
     val collapsed = mutableListOf<String>()
     for (step in rawHuman) {
         // Collapse transient "正在直达 系统设置..." once "打开「系统设置」" lands
@@ -2339,8 +2345,8 @@ private fun extractCleanSteps(logs: List<String>): List<String> {
             continue
         }
         if (collapsed.lastOrNull() == step) {
-            if (step == "切换「深色主题」开关") {
-                collapsed += "恢复「深色主题」原状"
+            if (step == "切换「深色主题」开关" || step == "Toggle Dark theme") {
+                collapsed += ai.sol.next.i18n.SolLabels.tr("恢复「深色主题」原状", "Restore Dark theme")
             }
         } else {
             collapsed += step

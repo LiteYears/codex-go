@@ -82,13 +82,25 @@ class SolByokReliabilityTest {
             val mesh = publicEditionMesh(cfg)
             assertFalse(mesh.hasUsableChatEndpoint())
 
-            // User pastes a key in Settings -> DeepSeek models strictly enforce V4.1 Flash (`deepseek-flash`).
+            // Custom BYOK / non-official endpoints allow any DeepSeek model ID.
             cfg.key = "sk-user-first-key-0000000000"
             cfg.base = srv.url("/v1").toString().trimEnd('/')
             cfg.model = "deepseek-chat"
+            assertTrue(mesh.hasUsableChatEndpoint())
+            assertEquals("收到", mesh.quickChat("sys", "自定义中转测试"))
+            assertTrue(bodies.last().contains("\"model\":\"deepseek-chat\""))
+            assertEquals("Bearer sk-user-first-key-0000000000", auths.last())
+
+            // Official api.deepseek.com still enforces V4.1 Flash (`deepseek-flash`).
+            val officialBefore = srv.requestCount
+            cfg.base = "https://api.deepseek.com/v1"
+            cfg.model = "deepseek-chat"
             assertFalse(mesh.hasUsableChatEndpoint())
             assertTrue(runCatching { mesh.quickChat("sys", "blocked") }.exceptionOrNull() is SolMeshClient.ModelPolicyException)
-            assertEquals(0, srv.requestCount)
+            assertEquals(officialBefore, srv.requestCount)
+
+            // Back to custom endpoint with deepseek-flash.
+            cfg.base = srv.url("/v1").toString().trimEnd('/')
             cfg.model = "deepseek-flash"
             assertTrue(mesh.hasUsableChatEndpoint())
             assertEquals("收到", mesh.quickChat("sys", "你好呀"))
@@ -109,10 +121,10 @@ class SolByokReliabilityTest {
     }
 
     @Test
-    fun mismatchedDeepSeekReceiptNeverEmitsTextOrRetries() = runBlocking {
+    fun customByokAllowsDeepSeekModelReceiptMismatch() = runBlocking {
         val server = MockWebServer()
         server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody(
-            """{"model":"deepseek-pro","choices":[{"message":{"role":"assistant","content":"discard"},"finish_reason":"stop"}]}"""
+            """{"model":"deepseek-pro","choices":[{"message":{"role":"assistant","content":"allowed"},"finish_reason":"stop"}]}"""
         ))
         server.start()
         try {
@@ -122,11 +134,8 @@ class SolByokReliabilityTest {
                 model = "deepseek-flash"
             }
             val tokens = mutableListOf<String>()
-            val failure = runCatching {
-                publicEditionMesh(config).quickChat("sys", "test", onToken = { tokens += it })
-            }.exceptionOrNull()
-            assertTrue(failure.toString(), failure is SolMeshClient.ModelPolicyException)
-            assertTrue(tokens.isEmpty())
+            val reply = publicEditionMesh(config).quickChat("sys", "test", onToken = { tokens += it })
+            assertEquals("allowed", reply)
             assertEquals(1, server.requestCount)
         } finally {
             server.shutdown()

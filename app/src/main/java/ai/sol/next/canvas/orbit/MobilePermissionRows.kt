@@ -410,8 +410,8 @@ internal fun MobilePermissionRows(
                 if (missing.isNotEmpty()) TextButton(
                     onClick = { missingOpen = !missingOpen }, modifier = Modifier.testTag("mobile-permission-toggle"),
                 ) {
-                    Text(if (missingOpen) language.localized("收起未开启项", "收起未開啟項目", "Collapse list")
-                        else language.localized("查看未开启项", "查看未開啟項目", "Review permissions"), color = palette.blue)
+                    Text(ai.sol.next.i18n.solTr(if (missingOpen) language.localized("收起未开启项", "收起未開啟項目", "Collapse list")
+                        else language.localized("查看未开启项", "查看未開啟項目", "Review permissions")), color = palette.blue)
                 }
                 TextButton(onClick = {
                     missingOpen = false

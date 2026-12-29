@@ -5,6 +5,7 @@
 
 package ai.sol.next.canvas.v8
 
+import ai.sol.next.i18n.solTr
 import ai.sol.next.SolNextApp
 import ai.sol.next.calls.CallAudioMode
 import ai.sol.next.calls.CallDirection
@@ -360,7 +361,10 @@ fun SolDawnAiCallScreen(
                     ) {
                         Box(Modifier.size(7.dp).clip(CircleShape).background(DawnTokens.Green))
                         Text(
-                            text = "Shell 高清内录就绪 · $modeTag · ${callState.voiceEngineLabel}",
+                            text = solTr(
+                                "Shell 高清内录就绪 · $modeTag · ${callState.voiceEngineLabel}",
+                                "Shell HD capture ready · ${ai.sol.next.i18n.SolLabels.show(modeTag)} · ${ai.sol.next.i18n.SolLabels.show(callState.voiceEngineLabel)}",
+                            ),
                             style = SolType.Micro.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                             color = DawnTokens.Green,
                             maxLines = 1,
@@ -393,22 +397,22 @@ fun SolDawnAiCallScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = when {
+                                    text = ai.sol.next.i18n.solTr(when {
                                         !callState.helperConnected -> "需连接无线调试 Shell 助手（最佳高清路线）"
                                         !hasVoiceBrain -> "请先配置大模型 API Key 或实时语音"
                                         else -> "AI 电话高清通道待就绪"
-                                    },
+                                    }),
                                     style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                                     color = CallInk,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = when {
+                                    text = ai.sol.next.i18n.solTr(when {
                                         !callState.helperConnected -> "通过 Shell 直通运营商双向音频，通话清晰无外放回声"
                                         !hasVoiceBrain -> "前往「设置 › 模型配置」填入任意模型 Key 即可开启端侧神经语音通话"
                                         else -> callState.audioProbe.reason
-                                    },
+                                    }),
                                     style = SolType.Micro.copy(fontSize = 11.sp),
                                     color = CallInk2,
                                     maxLines = 1,
@@ -461,7 +465,7 @@ fun SolDawnAiCallScreen(
             Spacer(Modifier.height(10.dp))
 
             Text(
-                text = headline,
+                text = ai.sol.next.i18n.SolLabels.show(headline),
                 style = SolType.Title.copy(fontSize = 19.sp, fontWeight = FontWeight.SemiBold),
                 color = CallInk,
             )
@@ -646,7 +650,10 @@ fun SolDawnAiCallScreen(
                     callState.liveTranscript.takeLast(5).forEach { line ->
                         val isAi = line.role.equals("assistant", true) || line.role.equals("ai", true)
                         Text(
-                            text = "${if (isAi) "AI" else "对方"}：${line.text}",
+                            text = solTr(
+                                "${if (isAi) "AI" else "对方"}：${line.text}",
+                                "${if (isAi) "AI" else "Caller"}: ${line.text}",
+                            ),
                             style = SolType.Caption.copy(fontSize = 13.sp, lineHeight = 18.5.sp),
                             color = if (isAi) CallRoyalBlue else CallInk,
                         )
@@ -669,7 +676,7 @@ fun SolDawnAiCallScreen(
                 }
                 if (isCallLive && callState.liveTranscript.size > 1) {
                     Text(
-                        text = if (transcriptExpanded) "收起实时转写 ▲" else "展开全部 ${callState.liveTranscript.size} 条实时转写 ▼",
+                        text = ai.sol.next.i18n.solTr(if (transcriptExpanded) "收起实时转写 ▲" else "展开全部 ${callState.liveTranscript.size} 条实时转写 ▼"),
                         style = SolType.Micro.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
                         color = CallRoyalBlue,
                     )
@@ -707,7 +714,7 @@ fun SolDawnAiCallScreen(
                                 .padding(horizontal = 13.dp, vertical = 7.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(tpl.label, style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium), color = CallInk)
+                            Text(solTr(tpl.label), style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium), color = CallInk)
                         }
                     }
                 }
@@ -733,11 +740,11 @@ fun SolDawnAiCallScreen(
                             .background(if (callState.config.autoAnswer) DawnTokens.Green else DawnTokens.Ink3),
                     )
                     Text(
-                        text = if (callState.config.autoAnswer) {
+                        text = ai.sol.next.i18n.solTr(if (callState.config.autoAnswer) {
                             "来电自动代接中 · ${activePersona?.badge ?: "标准助手"}（${callState.config.autoAnswerDelaySeconds}秒）"
                         } else {
                             "来电代接未开启 · 含商务秘书 / 反推销盾 / 会议代接 ›"
-                        },
+                        }),
                         style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
                         color = CallInk2,
                         maxLines = 1,
@@ -775,7 +782,10 @@ fun SolDawnAiCallScreen(
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            "刚刚通话 · ${recentEndedCall.number ?: "通话记录"} ($durLabel)",
+                            solTr(
+                                "刚刚通话 · ${recentEndedCall.number ?: "通话记录"} ($durLabel)",
+                                "Recent call · ${recentEndedCall.number ?: "Call log"} ($durLabel)",
+                            ),
                             style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                             color = CallInk,
                             maxLines = 1,
@@ -898,7 +908,7 @@ fun SolDawnAiCallScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = if (dtmfOpen) "收起拨号盘" else "拨号盘 (按键 0-9*#)",
+                        text = ai.sol.next.i18n.solTr(if (dtmfOpen) "收起拨号盘" else "拨号盘 (按键 0-9*#)"),
                         style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                         color = if (dtmfOpen) Color.White else CallInk2,
                     )
@@ -986,7 +996,7 @@ fun SolDawnAiCallScreen(
                         }
                     }
                     Text(
-                        text = if (isCallLive) "结束" else "拨打",
+                        text = ai.sol.next.i18n.solTr(if (isCallLive) "结束" else "拨打"),
                         style = SolType.Micro.copy(fontSize = 12.5.sp),
                         color = CallInk2,
                     )
@@ -1093,7 +1103,7 @@ fun SolDawnAiCallScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        if (wirelessState.paired) "Shell 助手离线，点右侧一键连接后再拨打" else "请先开启无线调试配对 Shell 助手（直通高清通话音频）",
+                        ai.sol.next.i18n.solTr(if (wirelessState.paired) "Shell 助手离线，点右侧一键连接后再拨打" else "请先开启无线调试配对 Shell 助手（直通高清通话音频）"),
                         style = SolType.Micro.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
                         color = DawnTokens.Ink,
                         modifier = Modifier.weight(1f),
@@ -1116,7 +1126,7 @@ fun SolDawnAiCallScreen(
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         Text(
-                            if (wirelessState.paired) "一键连接" else "去配对",
+                            ai.sol.next.i18n.solTr(if (wirelessState.paired) "一键连接" else "去配对"),
                             style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                             color = Color.White,
                         )
@@ -1236,7 +1246,7 @@ fun SolDawnAiCallScreen(
                 onImeAction = ::tryDial,
             )
             Text(
-                text = if (dialExtraOpen) "收起必问事项与边界 ▲" else "+ 添加必问事项与授权边界（可选）",
+                text = ai.sol.next.i18n.solTr(if (dialExtraOpen) "收起必问事项与边界 ▲" else "+ 添加必问事项与授权边界（可选）"),
                 style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
                 color = CallRoyalBlue,
                 modifier = Modifier.clickable { dialExtraOpen = !dialExtraOpen },
@@ -1763,12 +1773,12 @@ fun SolDawnCallHistorySheet(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = when {
+                                text = ai.sol.next.i18n.solTr(when {
                                     effectiveCallState.setupBusy -> "体检中…"
                                     !effectiveCallState.phonePermissionsGranted -> "授予电话权限"
                                     !effectiveCallState.helperConnected && !wirelessState.paired -> "开启无线调试配对"
                                     else -> "一键全链路就绪"
-                                },
+                                }),
                                 style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                                 color = Color.White,
                             )
@@ -1787,7 +1797,7 @@ fun SolDawnCallHistorySheet(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                if (effectiveCallState.voiceTestBusy) "测试中…" else "测试语音",
+                                ai.sol.next.i18n.solTr(if (effectiveCallState.voiceTestBusy) "测试中…" else "测试语音"),
                                 style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                                 color = DawnTokens.Blue,
                             )
@@ -1824,7 +1834,7 @@ fun SolDawnCallHistorySheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = if (pauseRemainingMin > 0) "已暂停（剩 $pauseRemainingMin 分）" else "临时暂停代接",
+                                text = ai.sol.next.i18n.solTr(if (pauseRemainingMin > 0) "已暂停（剩 $pauseRemainingMin 分）" else "临时暂停代接"),
                                 style = SolType.Micro.copy(fontSize = 12.sp),
                                 color = DawnTokens.Ink2,
                                 modifier = Modifier.weight(1f),
@@ -1848,7 +1858,7 @@ fun SolDawnCallHistorySheet(
                                             .dawnPressable(onClick = { diagMessage = app.calls.pauseAutoAnswer(mins) }, pressedScale = 0.94f)
                                             .padding(horizontal = 10.dp, vertical = 6.dp),
                                     ) {
-                                        Text("暂停$lbl", style = SolType.Micro.copy(fontSize = 11.5.sp), color = DawnTokens.Ink2)
+                                        Text(solTr("暂停$lbl", "Pause $lbl"), style = SolType.Micro.copy(fontSize = 11.5.sp), color = DawnTokens.Ink2)
                                     }
                                 }
                             }
@@ -1916,7 +1926,7 @@ fun SolDawnCallHistorySheet(
                                     .padding(vertical = 7.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("${sec}秒", style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = if (sel) Color.White else DawnTokens.Ink2)
+                                Text(solTr("${sec}秒", "${sec}s"), style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = if (sel) Color.White else DawnTokens.Ink2)
                             }
                         }
                     }
@@ -2029,7 +2039,10 @@ fun SolDawnCallHistorySheet(
 
                     // Whitelist / Bypass quick add
                     Text(
-                        "白名单号码（已添 ${cfg.allowedIncomingNumbers.size} 个）",
+                        solTr(
+                            "白名单号码（已添 ${cfg.allowedIncomingNumbers.size} 个）",
+                            "Allowlist numbers (${cfg.allowedIncomingNumbers.size} added)",
+                        ),
                         style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                         color = DawnTokens.Ink2,
                     )
@@ -2086,7 +2099,7 @@ fun SolDawnCallHistorySheet(
                             }
                             if (cfg.allowedIncomingNumbers.size > 6) {
                                 Text(
-                                    text = if (showAllWhitelist) "收起白名单 ▲" else "展开全部 ${cfg.allowedIncomingNumbers.size} 个号码 ▼",
+                                    text = ai.sol.next.i18n.solTr(if (showAllWhitelist) "收起白名单 ▲" else "展开全部 ${cfg.allowedIncomingNumbers.size} 个号码 ▼"),
                                     style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                                     color = DawnTokens.Blue,
                                     modifier = Modifier.clickable { showAllWhitelist = !showAllWhitelist },
@@ -2097,7 +2110,10 @@ fun SolDawnCallHistorySheet(
 
                     // VIP / Family Bypass list (NEVER auto-answered by AI -> always rings straight to user!)
                     Text(
-                        "亲友直通免代接名单（已添 ${cfg.bypassIncomingNumbers.size} 个）",
+                        solTr(
+                            "亲友直通免代接名单（已添 ${cfg.bypassIncomingNumbers.size} 个）",
+                            "VIP bypass list (${cfg.bypassIncomingNumbers.size} added)",
+                        ),
                         style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                         color = DawnTokens.Ink2,
                     )
@@ -2154,7 +2170,7 @@ fun SolDawnCallHistorySheet(
                             }
                             if (cfg.bypassIncomingNumbers.size > 6) {
                                 Text(
-                                    text = if (showAllBypass) "收起亲友名单 ▲" else "展开全部 ${cfg.bypassIncomingNumbers.size} 个号码 ▼",
+                                    text = ai.sol.next.i18n.solTr(if (showAllBypass) "收起亲友名单 ▲" else "展开全部 ${cfg.bypassIncomingNumbers.size} 个号码 ▼"),
                                     style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                                     color = DawnTokens.Amber,
                                     modifier = Modifier.clickable { showAllBypass = !showAllBypass },
@@ -2165,7 +2181,7 @@ fun SolDawnCallHistorySheet(
 
                     // Optional Custom Realtime Voice Engine BYOK (OpenAI Realtime / Volcengine Seeduplex)
                     Text(
-                        text = if (customKeyOpen) "收起自定义实时语音引擎 ▲" else "自定义实时语音引擎（当前：${effectiveCallState.voiceEngineLabel}）›",
+                        text = ai.sol.next.i18n.solTr(if (customKeyOpen) "收起自定义实时语音引擎 ▲" else "自定义实时语音引擎（当前：${effectiveCallState.voiceEngineLabel}）›"),
                         style = SolType.Micro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                         color = DawnTokens.Blue,
                         modifier = Modifier.clickable { customKeyOpen = !customKeyOpen },
@@ -2337,7 +2353,10 @@ private fun CallHistoryRow(
                     maxLines = 1,
                 )
                 Text(
-                    "${if (outgoing) "AI 代拨" else "AI 代接"} · $whenText · $durText",
+                    solTr(
+                        "${if (outgoing) "AI 代拨" else "AI 代接"} · $whenText · $durText",
+                        "${if (outgoing) "AI call" else "AI answered"} · $whenText · $durText",
+                    ),
                     style = SolType.Micro.copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
                     color = DawnTokens.Ink3,
                     maxLines = 1,
@@ -2369,7 +2388,10 @@ private fun CallHistoryRow(
                     rec.transcript.takeLast(6).forEach { line ->
                         val ai = line.role.equals("assistant", true) || line.role.equals("ai", true)
                         Text(
-                            "${if (ai) "AI" else "对方"}：${line.text}",
+                            solTr(
+                                "${if (ai) "AI" else "对方"}：${line.text}",
+                                "${if (ai) "AI" else "Caller"}: ${line.text}",
+                            ),
                             style = SolType.Micro.copy(fontSize = 12.sp, lineHeight = 17.sp),
                             color = if (ai) DawnTokens.Blue else DawnTokens.Ink,
                         )

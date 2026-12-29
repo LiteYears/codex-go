@@ -262,7 +262,10 @@ private fun OrbitInlineImageCard(
                     }
                     fileMissing -> {
                         Text(
-                            text = "图片文件已移动或清理（${item.title.ifBlank { "图片" }}）",
+                            text = ai.sol.next.i18n.solTr(
+                                "图片文件已移动或清理（${item.title.ifBlank { "图片" }}）",
+                                "Image moved or removed (${item.title.ifBlank { "Image" }})",
+                            ),
                             style = SolType.Micro.copy(fontSize = 12.sp),
                             color = palette.ink3,
                             modifier = Modifier.padding(16.dp),
@@ -704,9 +707,9 @@ private fun SolFullScreenImageLightbox(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if(item.isConversationInputPhoto()) when(ai.sol.next.i18n.LocalSolLanguage.current.code.substringBefore('-')) {
+                    text = ai.sol.next.i18n.solTr(if(item.isConversationInputPhoto()) when(ai.sol.next.i18n.LocalSolLanguage.current.code.substringBefore('-')) {
                         "zh"->"你添加的图片";"ru"->"Ваше изображение";else->"Your image"
-                    } else item.title.ifBlank { "AI 生成图片" },
+                    } else item.title.ifBlank { "AI 生成图片" }),
                     style = SolType.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
                     color = Color.White,
                     maxLines = 1,
@@ -949,7 +952,7 @@ private fun OrbitInlineDocumentCard(
             }
             context.startActivity(Intent.createChooser(share, "分享文档：$displayName").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
-            runCatching { Toast.makeText(context, "无法唤起系统分享：${it.message}", Toast.LENGTH_SHORT).show() }
+            runCatching { Toast.makeText(context, ai.sol.next.i18n.SolLabels.tr("无法唤起系统分享：${it.message}", "Unable to open system share: ${it.message}"), Toast.LENGTH_SHORT).show() }
         }
     }
 

@@ -814,10 +814,230 @@ object SolZeroBlindspotLocalizer {
         // 5. Traditional Chinese clean character conversion (before English fallbacks)
         if (lang == SolLanguage.ZH_TW || lang == SolLanguage.ZH_HK) return toTraditionalChinese(zh)
 
-        // 6. Curated English fallback, caller-supplied natural English fallback, or original string untouched
+        // 6. Curated English fallback, caller-supplied natural English fallback, safe EN composite fallback, or original string untouched
         table?.get("en")?.let { return it }
-        if (enFallback.isNotBlank()) return enFallback
-        return zh
+        if (enFallback.isNotBlank() && !(lang == SolLanguage.EN && enFallback.trim() == trimmed && RX_ANY_HAN.containsMatchIn(enFallback))) {
+            return enFallback
+        }
+        if (lang == SolLanguage.EN && RX_ANY_HAN.containsMatchIn(trimmed)) {
+            translateEnglishComposite(trimmed)?.let { return it }
+        }
+        return if (enFallback.isNotBlank() && !RX_ANY_HAN.containsMatchIn(enFallback)) enFallback else zh
+    }
+
+    private val RX_ANY_HAN = Regex("[\\u4e00-\\u9fff]")
+    private val EN_DYNAMIC_PATTERNS: List<Pair<Regex, (MatchResult) -> String>> = listOf(
+        // Step narrator, planner, tool execution, chain safety, CAPTCHA & system telemetry
+        Regex("^达成子目标[:：]\\s*(.+)$") to { m -> "Sub-goal reached: ${m.groupValues[1]}" },
+        Regex("^⚡?\\s*已直达并执行系统语义[:：]\\s*(.+)$") to { m -> "⚡ Executed system action: ${m.groupValues[1]}" },
+        Regex("^执行失败[:：]\\s*(.+)$") to { m -> "Failed: ${resolveEnglishUnit(m.groupValues[1].trim()) ?: translateEnglishComposite(m.groupValues[1].trim(), 1) ?: m.groupValues[1].trim()}" },
+        Regex("^(.+?)\\s*已规划（\\s*(\\d+)\\s*步\\s*[·]?\\s*(.*?)\\s*）（含自动补装[:：]([^）]+)）\\s*→\\s*🖥️?\\s*移交(.+?)\\s*执行$") to { m ->
+            val t = m.groupValues[3].trim().let { if (it.isNotEmpty()) ", $it" else "" }
+            "${translateEnglishUnitOrSelf(m.groupValues[1])} planned (${m.groupValues[2]} steps$t, auto-install: ${m.groupValues[4]}) → 🖥️ Handed off to ${translateEnglishUnitOrSelf(m.groupValues[5])}"
+        },
+        Regex("^(.+?)\\s*已规划（\\s*(\\d+)\\s*步\\s*[·]?\\s*(.*?)\\s*）\\s*→\\s*🖥️?\\s*移交(.+?)\\s*执行$") to { m ->
+            val t = m.groupValues[3].trim().let { if (it.isNotEmpty()) ", $it" else "" }
+            "${translateEnglishUnitOrSelf(m.groupValues[1])} planned (${m.groupValues[2]} steps$t) → 🖥️ Handed off to ${translateEnglishUnitOrSelf(m.groupValues[4])}"
+        },
+        Regex("^(.+?)\\s*已规划（(.*?)）\\s*→\\s*🖥️?\\s*移交(.+?)\\s*执行$") to { m ->
+            val inner = m.groupValues[2].trim().trimEnd('·', ' ').replace(Regex("(\\d+)\\s*步"), "$1 steps")
+            "${translateEnglishUnitOrSelf(m.groupValues[1])} planned ($inner) → 🖥️ Handed off to ${translateEnglishUnitOrSelf(m.groupValues[3])}"
+        },
+        Regex("^移交(.+?)\\s*执行$") to { m -> "Handed off to ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^⚡?\\s*链式执行完成\\s*(\\d+)\\s*/\\s*(\\d+)\\s*步后安全熔断(?:\\s*\\[([^]]+)])?(?:[:：]\\s*(.*))?$") to { m ->
+            val code = m.groupValues[3].takeIf { it.isNotBlank() }?.let { " [$it]" }.orEmpty()
+            val tail = m.groupValues[4].trim().takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
+            "Stopped safely after ${m.groupValues[1]}/${m.groupValues[2]} chained steps$code$tail"
+        },
+        Regex("^⚡?\\s*链式执行完成\\s*(\\d+)\\s*/\\s*(\\d+)\\s*步后前置熔断(?:[:：]\\s*(.*))?$") to { m ->
+            val tail = m.groupValues[3].trim().takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
+            "Pre-check halted after ${m.groupValues[1]}/${m.groupValues[2]} chained steps$tail"
+        },
+        Regex("^⚡?\\s*链式执行完成\\s*(\\d+)\\s*/\\s*(\\d+)\\s*步后中断(?:[:：]\\s*(.*))?$") to { m ->
+            val tail = m.groupValues[3].trim().takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
+            "Interrupted after ${m.groupValues[1]}/${m.groupValues[2]} chained steps$tail"
+        },
+        Regex("^正在连贯执行多步界面操作[:：]\\s*(.+)$") to { m ->
+            "Running chained UI actions: ${translateEnglishUnitOrSelf(m.groupValues[1])}"
+        },
+        Regex("^核验输入\\s*·\\s*(.+)$") to { m -> "Verify input · ${m.groupValues[1]}" },
+        Regex("^检测到安全/人机验证，已直接交由您亲自处理(?:\\.{3}|…)?$") to { _ ->
+            "Security/human verification detected. Handed over to you…"
+        },
+        Regex("^当前页面需要完成安全验证/人机核验，请您亲自验证完成后点击「我已处理(?:，继续|」继续。?)(?:」。?|\\.?)?$") to { _ ->
+            "Security/human verification required on this page. Please complete it, then tap \"Done, continue\"."
+        },
+        Regex("^当前页面出现人机验证，请您亲自完成后点击「我已处理(?:，继续|」继续。?)(?:」。?|\\.?)?$") to { _ ->
+            "Human verification appeared on this page. Please complete it, then tap \"Done, continue\"."
+        },
+        Regex("^安全策略已拦截该\\s*Shell\\s*指令（仅允许安全的只读系统查询命令.*）$") to { _ ->
+            "Security policy blocked this shell command (read-only system queries only)"
+        },
+        Regex("^安全策略已拦截\\s*Shell\\s*(.+)$") to { m ->
+            "Security policy blocked shell ${m.groupValues[1]}"
+        },
+        Regex("^SSRF\\s*安全策略已拦截该视频地址$") to { _ -> "SSRF policy blocked this video URL" },
+        Regex("^SSRF\\s*安全策略已拦截该音频地址$") to { _ -> "SSRF policy blocked this audio URL" },
+        Regex("^检测到安全验证/滑块门禁（([^）]+)），已暂停并交由你手动完成，完成后说「继续」即可。?$") to { m ->
+            "Security/slider check detected (${m.groupValues[1]}). Paused for you to complete manually, then say \"continue\"."
+        },
+        Regex("^当前页面遇到需要您亲自处理的步骤（(.+?)），完成后点击「我已处理，继续」，任务将从第\\s*(\\d+)\\s*步无缝续跑！?$") to { m ->
+            "This step needs your manual action (${translateEnglishUnitOrSelf(m.groupValues[1])}). Tap \"Done, continue\" to resume from step ${m.groupValues[2]}."
+        },
+        Regex("^电池电量[:：]\\s*(.+)$") to { m -> "Battery: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^网络状态[:：]\\s*(.+)$") to { m -> "Network: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^存储空间[:：]\\s*(.+)$") to { m -> "Storage: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^运行内存(?:\\s*\\(RAM\\))?[:：]\\s*(.+)$") to { m -> "Memory (RAM): ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^声音与音量[:：]\\s*(.+)$") to { m -> "Sound & volume: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^屏幕显示[:：]\\s*(.+)$") to { m -> "Display: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^蓝牙状态[:：]\\s*(.+)$") to { m -> "Bluetooth: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^设备信息[:：]\\s*(.+)$") to { m -> "Device: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^已安装应用[:：]\\s*共检测到\\s*(\\d+)\\s*个可启动应用$") to { m -> "Installed apps: ${m.groupValues[1]} launchable apps" },
+        Regex("^充电中（(.+)）$") to { m -> "Charging (${translateEnglishUnitOrSelf(m.groupValues[1])})" },
+        Regex("^未充电（(.+)）$") to { m -> "Not charging (${translateEnglishUnitOrSelf(m.groupValues[1])})" },
+        Regex("^温度\\s*([-\\d.]+\\s*°?C)$") to { m -> "Temp ${m.groupValues[1]}" },
+        Regex("^读取异常（(.+)）$") to { m -> "Read error (${m.groupValues[1]})" },
+        Regex("^已连接\\s*(.+)$") to { m -> "Connected: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^模式\\s*(静音|振动|响铃)$") to { m -> "Mode: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^媒体\\s*(\\d+)%$") to { m -> "Media ${m.groupValues[1]}%" },
+        Regex("^铃声\\s*(\\d+)%$") to { m -> "Ring ${m.groupValues[1]}%" },
+        Regex("^闹钟\\s*(\\d+)%$") to { m -> "Alarm ${m.groupValues[1]}%" },
+        Regex("^当前亮度\\s*(\\d+%|未知)$") to { m -> "Brightness ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^安全补丁\\s*(.+)$") to { m -> "Security patch ${m.groupValues[1]}" },
+        Regex("^链路\\s*(\\d+)\\s*Mbps$") to { m -> "Link ${m.groupValues[1]} Mbps" },
+        Regex("^下行带宽约\\s*(\\d+)\\s*Mbps$") to { m -> "Downlink ~${m.groupValues[1]} Mbps" },
+        Regex("^任务创建[:：]\\s*(.+)$") to { m -> "Task created: ${m.groupValues[1]}" },
+        Regex("^任务完成[:：]\\s*(.*)$") to { m -> "Task completed: ${m.groupValues[1]}".trimEnd(' ', ':') },
+        Regex("^(.+?)（执行中）$") to { m -> "${translateEnglishUnitOrSelf(m.groupValues[1])} (running)" },
+        Regex("^向你确认[:：]\\s*(.+)$") to { m -> "Please confirm: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^等待你的回复[:：]\\s*(.+)$") to { m -> "Waiting for your reply: ${m.groupValues[1]}" },
+        Regex("^已收到你的回复「(.+)」，继续执行(?:…|\\.{3})?$") to { m -> "Received \"${m.groupValues[1]}\", continuing…" },
+        Regex("^你的回复（([^）]+)）[:：]\\s*(.+)$") to { m -> "Your reply (${m.groupValues[1]}): ${m.groupValues[2]}" },
+        Regex("^已收到第\\s*(\\d+)\\s*条纠偏，立即按最新指令调整(?:…|\\.{3})?$") to { m -> "Received steering #${m.groupValues[1]}, adjusting now…" },
+        Regex("^实时引导\\s*#(\\d+)（最高优先覆盖）[:：]\\s*(.+)$") to { m -> "Live steering #${m.groupValues[1]} (priority): ${m.groupValues[2]}" },
+        Regex("^零延迟自清[:：]\\s*(.+)$") to { m -> "Auto-cleared: ${m.groupValues[1]}" },
+        Regex("^0ms 自动跳过开屏/弹窗广告「(.+)」(?:…|\\.{3})?$") to { m -> "Auto-skipped splash/popup ad \"${translateEnglishUnitOrSelf(m.groupValues[1])}\"…" },
+        Regex("^正在执行[:：]\\s*(.+)$") to { m -> "Running: ${m.groupValues[1]}" },
+        Regex("^打开「(.+)」并搜索$") to { m -> "Open \"${translateEnglishUnitOrSelf(m.groupValues[1])}\" and search" },
+        Regex("^打开「(.+)」$") to { m -> "Open \"${translateEnglishUnitOrSelf(m.groupValues[1])}\"" },
+        Regex("^选择「(.+)」$") to { m -> "Select \"${translateEnglishUnitOrSelf(m.groupValues[1])}\"" },
+        Regex("^填写「(.+)」$") to { m -> "Enter \"${m.groupValues[1]}\"" },
+        Regex("^连续操作[:：]\\s*(.+)$") to { m -> "Chained taps: ${m.groupValues[1]}" },
+        Regex("^轻点\\s*(.+)$") to { m -> "Tap ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^输入内容\\s*(.+)$") to { m -> "Enter ${m.groupValues[1]}" },
+        Regex("^正在打开\\s*(.+)$") to { m -> "Opening ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^⚡\\s*已跳过「(.+)」\\((.+)\\)$") to { m -> "⚡ Skipped \"${translateEnglishUnitOrSelf(m.groupValues[1])}\" (${m.groupValues[2]})" },
+        Regex("^已复制\\s*(.+)$") to { m -> "Copied ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^无法打开浏览器[:：]\\s*(.+)$") to { m -> "Unable to open browser: ${m.groupValues[1]}" },
+        Regex("^无法唤起系统分享[:：]\\s*(.+)$") to { m -> "Unable to open system share: ${m.groupValues[1]}" },
+        Regex("^✓\\s*已解析配置「(.+)」（自动识别协议），核对后可测试或直接保存$") to { m -> "✓ Parsed \"${m.groupValues[1]}\" (auto-detected protocol). Review, test, or save." },
+        Regex("^编辑智能体\\s+(.+)$") to { m -> "Edit agent ${m.groupValues[1]}" },
+        Regex("^删除智能体\\s+(.+)$") to { m -> "Delete agent ${m.groupValues[1]}" },
+        Regex("^向「(.+)」提问或布置任务$") to { m -> "Ask or assign a task to ${m.groupValues[1]}" },
+        Regex("^查看虚拟屏\\s*(\\d+)$") to { m -> "View screen ${m.groupValues[1]}" },
+        Regex("^屏\\s*(\\d+)$") to { m -> "Screen ${m.groupValues[1]}" },
+        Regex("^信号\\s*(-?\\d+)\\s*dBm$") to { m -> "Signal ${m.groupValues[1]} dBm" },
+        Regex("^省流直达\\s*(\\d+)\\s*次$") to { m -> "${m.groupValues[1]} direct hits" },
+        Regex("^已精简\\s*(\\d+)\\s*次$") to { m -> "${m.groupValues[1]} compacted" },
+        Regex("^已跑\\s*(\\d+)\\s*次$") to { m -> "Ran ${m.groupValues[1]}x" },
+        Regex("^已归档\\s*(\\d+)\\s*份任务报告\\s*·\\s*点击查看与导出$") to { m -> "${m.groupValues[1]} archived task reports · Tap to view & export" },
+        Regex("^长期自主目标与定时自动化\\s*\\((\\d+)\\)$") to { m -> "Autonomous Goals & Routines (${m.groupValues[1]})" },
+        Regex("^任务队列\\s*\\((\\d+)\\)$") to { m -> "Task Queue (${m.groupValues[1]})" },
+        Regex("^筛选模型名（共\\s*(\\d+)\\s*个）$") to { m -> "Filter models (${m.groupValues[1]} total)" },
+        Regex("^共\\s*(\\d+)\\s*个$") to { m -> "${m.groupValues[1]} total" },
+        Regex("^(\\d+)\\s*个工具$") to { m -> "${m.groupValues[1]} tools" },
+        Regex("^惊奇\\s*(\\d+)%$") to { m -> "Surprise ${m.groupValues[1]}%" },
+        Regex("^(\\d+)\\s*条关系$") to { m -> "${m.groupValues[1]} links" },
+        Regex("^(\\d+)\\s*轮$") to { m -> "${m.groupValues[1]} turns" },
+        Regex("^(\\d+)\\s*秒$") to { m -> "${m.groupValues[1]}s" },
+        Regex("^(\\d+)\\s*分钟$") to { m -> "${m.groupValues[1]} min" },
+        Regex("^(\\d+)\\s*小时$") to { m -> "${m.groupValues[1]} hr" },
+        Regex("^(\\d+)\\s*天$") to { m -> "${m.groupValues[1]}d" },
+        Regex("^(\\d+)\\s*次$") to { m -> "${m.groupValues[1]}x" },
+        Regex("^(\\d+)\\s*项$") to { m -> "${m.groupValues[1]} items" },
+        Regex("^(\\d+)\\s*项技能$") to { m -> "${m.groupValues[1]} skills" },
+        Regex("^(\\d+)\\s*位好友$") to { m -> "${m.groupValues[1]} friends" },
+        Regex("^(\\d+)\\s*条启用$") to { m -> "${m.groupValues[1]} enabled" },
+        Regex("^(\\d+)\\s*份$") to { m -> "${m.groupValues[1]} reports" },
+        Regex("^(\\d+)\\s*个$") to { m -> "${m.groupValues[1]}" },
+        Regex("^(\\d+)\\s*步$") to { m -> "${m.groupValues[1]} steps" },
+        Regex("^第\\s*(\\d+)\\s*步$") to { m -> "Step ${m.groupValues[1]}" },
+        Regex("^已停在第\\s*(\\d+)\\s*/\\s*(\\d+)\\s*步$") to { m -> "Stopped at step ${m.groupValues[1]} / ${m.groupValues[2]}" },
+        Regex("^第\\s*(\\d+)\\s*/\\s*(\\d+)\\s*步$") to { m -> "Step ${m.groupValues[1]} / ${m.groupValues[2]}" },
+        Regex("^工作流第\\s*(\\d+)\\s*/\\s*(\\d+)\\s*步$") to { m -> "Workflow step ${m.groupValues[1]}/${m.groupValues[2]}" },
+        Regex("^已分配\\s*(\\d+)\\s*/\\s*(\\d+)\\s*项$") to { m -> "Assigned ${m.groupValues[1]}/${m.groupValues[2]} items" },
+        Regex("^已核验\\s*(\\d+)\\s*/\\s*(\\d+)$") to { m -> "Verified ${m.groupValues[1]}/${m.groupValues[2]}" },
+        Regex("^执行中\\s*(\\d+)$") to { m -> "Running ${m.groupValues[1]}" },
+        Regex("^帧序号\\s*(\\d+)$") to { m -> "Frame ${m.groupValues[1]}" },
+        Regex("^版本\\s*([a-fA-F0-9]+)\\s*无法读取$") to { m -> "Version ${m.groupValues[1]} unreadable" },
+        Regex("^自动记忆\\s*·\\s*(.+)$") to { m -> "Auto memory · ${m.groupValues[1]}" },
+        Regex("^响铃几秒后自动接起（当前\\s*(\\d+)\\s*秒）$") to { m -> "Auto-answer ring delay (currently ${m.groupValues[1]}s)" },
+        Regex("^单通最大时长（当前\\s*(\\d+)\\s*分钟）$") to { m -> "Max call duration (currently ${m.groupValues[1]} min)" },
+        Regex("^暂停(.+)$") to { m -> "Pause ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^目的[:：]\\s*(.+)$") to { m -> "Goal: ${m.groupValues[1]}" },
+        Regex("^结论[:：]\\s*(.+)$") to { m -> "Outcome: ${m.groupValues[1]}" },
+        Regex("^建议跟进[:：]\\s*(.+)$") to { m -> "Follow-up: ${m.groupValues[1]}" },
+        Regex("^找到匹配项[:：]\\s*(\\d+)$") to { m -> "Matches: ${m.groupValues[1]}" },
+        Regex("^错误[:：]\\s*(.+)$") to { m -> "Error: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^失败[:：]\\s*(.+)$") to { m -> "Failed: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^状态[:：]\\s*(.+)$") to { m -> "Status: ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+        Regex("^(.+)\\s*CLI\\s*规划中\\s*·\\s*预热虚拟屏内核(?:…|\\.{3})?$") to { m -> "${m.groupValues[1]} CLI planning · Warming virtual display…" },
+        Regex("^(.+)\\s*CLI\\s*规划\\s*·\\s*虚拟屏内核$") to { m -> "${m.groupValues[1]} CLI plan · Virtual display" },
+        Regex("^主通道\\s*·\\s*(.+)$") to { m -> "Primary · ${translateEnglishUnitOrSelf(m.groupValues[1])}" },
+    )
+
+    private fun translateEnglishUnitOrSelf(raw: String): String {
+        val s = raw.trim()
+        return resolveEnglishUnit(s) ?: translateEnglishComposite(s, 1) ?: s
+    }
+
+    private val RX_LEADING_STATUS_EMOJI = Regex("^(?:[✓✗✕⚡▶⏸⚠⟳🧭✦•·\\s\uFE0F]|🛡️?|💬|🖥️?|⏳|🔒|📱|🌐)+")
+
+    private fun resolveEnglishUnit(raw: String): String? {
+        val s = raw.trim()
+        if (s.isEmpty()) return s
+        if (!RX_ANY_HAN.containsMatchIn(s)) return s
+        val stripped = RX_LEADING_STATUS_EMOJI.replace(s, "")
+        val prefix = s.substring(0, s.length - stripped.length)
+        for (candidate in if (stripped != s && stripped.isNotEmpty()) listOf(s, stripped) else listOf(s)) {
+            val usePrefix = if (candidate == stripped && stripped != s) prefix else ""
+            SolProductLocalizer.tr(SolLanguage.EN, candidate)?.takeIf { !RX_ANY_HAN.containsMatchIn(it) }?.let { return usePrefix + it }
+            SolCodexLocalePacks.lookup(SolLanguage.EN, candidate)?.takeIf { !RX_ANY_HAN.containsMatchIn(it) }?.let { return usePrefix + it }
+            PHRASE_MAP[candidate]?.get("en")?.takeIf { !RX_ANY_HAN.containsMatchIn(it) }?.let { return usePrefix + it }
+            translateDynamicUiTextOrNull(candidate, SolLanguage.EN)?.takeIf { !RX_ANY_HAN.containsMatchIn(it) }?.let { return usePrefix + it }
+            for ((rx, fn) in EN_DYNAMIC_PATTERNS) {
+                rx.matchEntire(candidate)?.let { m ->
+                    val out = usePrefix + fn(m)
+                    if (!RX_ANY_HAN.containsMatchIn(out)) return out
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Pure-English composite translator for joined UI strings (`\n`, ` · `, ` → `, ` | `, ` › `, `：`).
+     * Returns null unless every Han-bearing segment resolves cleanly so zero Chinglish is emitted.
+     */
+    private fun translateEnglishComposite(raw: String, depth: Int = 0): String? {
+        if (depth > 3) return null
+        val s = raw.trim()
+        if (s.isEmpty() || !RX_ANY_HAN.containsMatchIn(s)) return null
+        resolveEnglishUnit(s)?.let { return it }
+        val delimiters = listOf("\n" to "\n", " → " to " → ", " · " to " · ", " | " to " | ", " › " to " › ", "：" to ": ")
+        for ((srcSep, dstSep) in delimiters) {
+            if (srcSep !in s) continue
+            val parts = s.split(srcSep)
+            if (parts.size < 2) continue
+            val mapped = parts.map { part ->
+                val p = part.trim()
+                if (p.isEmpty() || !RX_ANY_HAN.containsMatchIn(p)) p
+                else resolveEnglishUnit(p) ?: translateEnglishComposite(p, depth + 1) ?: return null
+            }
+            val joined = mapped.joinToString(dstSep)
+            if (!RX_ANY_HAN.containsMatchIn(joined)) return joined
+        }
+        return null
     }
 
     /**
@@ -828,6 +1048,7 @@ object SolZeroBlindspotLocalizer {
         SolCodexLocalePacks.lookup(lang, raw.trim())
             ?: SolProductLocalizer.tr(lang, raw)
             ?: translateDynamicUiTextOrNull(raw, lang)
+            ?: (if (lang == SolLanguage.EN && RX_ANY_HAN.containsMatchIn(raw)) translateEnglishComposite(raw) else null)
             ?: if (lang == SolLanguage.ZH_TW || lang == SolLanguage.ZH_HK) toTraditionalChinese(raw) else raw
 
     private fun formatPackTemplate(lang: SolLanguage, zhTemplateKey: String, vararg args: Any?): String? {

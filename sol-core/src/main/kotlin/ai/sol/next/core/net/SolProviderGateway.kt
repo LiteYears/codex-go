@@ -69,13 +69,8 @@ object SolProviderGateway {
             bare.startsWith("glm-z1")
     }
 
-    /**
-     * DeepSeek V4.1 Flash Exclusive Policy:
-     * Only DeepSeek V4.1 Flash (`deepseek-flash` / `deepseek-v4.1-flash` / `deepseek-v41-flash`)
-     * is permitted among DeepSeek models. All non-DeepSeek models pass through untouched.
-     */
-    fun isAllowedDeepSeekModel(modelId: String, baseUrl: String = ""): Boolean {
-        if (!isDeepSeekFamilyTarget(modelId, baseUrl)) return true
+    /** Returns true when [modelId] is a DeepSeek V4.1 Flash identifier. */
+    fun isDeepSeekV41FlashModel(modelId: String): Boolean {
         val bare = modelId.trim().lowercase(Locale.ROOT)
             .substringAfterLast('/')
             .removeSuffix(":free")
@@ -83,11 +78,40 @@ object SolProviderGateway {
     }
 
     /**
-     * Enforces DeepSeek V4.1 Flash exclusively across all DeepSeek routes and model IDs.
-     * Non-DeepSeek models (`gpt-*`, `claude-*`, `gemini-*`, `qwen-*`, `glm-*`, etc.) are unchanged.
+     * Returns true when [baseUrl] targets an official endpoint governed by the DeepSeek V4.1 Flash
+     * policy (`api.deepseek.com`, `api.solnext.app`, or blank when no custom endpoint is given).
+     * Custom BYOK relays, aggregators, and local/LAN endpoints return false.
+     */
+    fun isOfficialDeepSeekPolicyEndpoint(baseUrl: String): Boolean {
+        val clean = baseUrl.trim()
+        if (clean.isEmpty()) return true
+        val parsed = clean.toHttpUrlOrNull()
+            ?: (if ("://" !in clean) "https://$clean".toHttpUrlOrNull() else null)
+            ?: return false
+        val host = parsed.host.lowercase(Locale.ROOT)
+        return host == "api.deepseek.com" || host == "api.solnext.app"
+    }
+
+    /**
+     * DeepSeek V4.1 Flash Policy:
+     * Restricts DeepSeek models to V4.1 Flash (`deepseek-flash` / `deepseek-v4.1-flash` / `deepseek-v41-flash`)
+     * on official endpoints (`api.deepseek.com`, `api.solnext.app`, or unspecified `baseUrl`).
+     * Custom BYOK / non-official endpoints and all non-DeepSeek models pass through untouched.
+     */
+    fun isAllowedDeepSeekModel(modelId: String, baseUrl: String = ""): Boolean {
+        if (!isOfficialDeepSeekPolicyEndpoint(baseUrl)) return true
+        if (!isDeepSeekFamilyTarget(modelId, baseUrl)) return true
+        return isDeepSeekV41FlashModel(modelId)
+    }
+
+    /**
+     * Enforces DeepSeek V4.1 Flash on official endpoints (`api.deepseek.com`, `api.solnext.app`,
+     * or unspecified `baseUrl`). Custom BYOK / non-official endpoints and non-DeepSeek models
+     * (`gpt-*`, `claude-*`, `gemini-*`, `qwen-*`, `glm-*`, etc.) are unchanged.
      */
     fun enforceDeepSeekV41Flash(modelId: String, baseUrl: String = ""): String {
         val clean = modelId.trim()
+        if (!isOfficialDeepSeekPolicyEndpoint(baseUrl)) return clean
         if (!isDeepSeekFamilyTarget(clean, baseUrl)) return clean
         return if (isAllowedDeepSeekModel(clean, baseUrl)) {
             clean.ifBlank { DEEPSEEK_V41_FLASH_MODEL }
@@ -96,7 +120,7 @@ object SolProviderGateway {
         }
     }
 
-    /** Filters discovered model lists to exclude non-V4.1-Flash DeepSeek models. */
+    /** Filters discovered model lists to exclude non-V4.1-Flash DeepSeek models on official endpoints. */
     fun filterAllowedModels(models: List<String>, baseUrl: String = ""): List<String> {
         return models
             .map(String::trim)
@@ -220,11 +244,13 @@ object SolProviderGateway {
         fun outputLimit(): Int? = maxOutputTokens?.takeIf { it in 1..Int.MAX_VALUE.toLong() }?.toInt()
     }
 
-    // Null means discovery has not been requested. An empty result must never
-    // resurrect a cached Flash entry after the server reports only Pro.
+    // Null means discovery has not been requested. On official endpoints, an empty result must
+    // never resurrect a cached Flash entry after the server reports only Pro.
     fun selectableModel(model: String, baseUrl: String, catalog: List<String>?): Boolean {
         val id = model.trim()
-        return id.isNotEmpty() && isAllowedDeepSeekModel(id, baseUrl) &&
+        if (id.isEmpty()) return false
+        if (!isOfficialDeepSeekPolicyEndpoint(baseUrl)) return true
+        return isAllowedDeepSeekModel(id, baseUrl) &&
             (!isDeepSeekFamilyTarget(id, baseUrl) || catalog == null || id in catalog)
     }
 

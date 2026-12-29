@@ -7,6 +7,8 @@ package ai.sol.next.pet
 import ai.sol.next.SolNextApp
 import ai.sol.next.canvas.orbit.OrbitPalette
 import ai.sol.next.canvas.orbit.rememberOrbitPalette
+import ai.sol.next.i18n.SolLabels
+import ai.sol.next.i18n.solTr
 import ai.sol.next.ui.theme.SolShapes
 import ai.sol.next.ui.theme.SolType
 import androidx.compose.animation.AnimatedVisibility
@@ -523,7 +525,10 @@ private fun CompanionControlTab(
                 val recentMessages = state.quickMessages.takeLast(3)
                 if (recentMessages.isEmpty()) {
                     Text(
-                        text = "直接向${state.skin.shortNameZh}发送一句指令，例如「新建目标 整理周报」或「开启 25 分钟专注」。",
+                        text = solTr(
+                            "直接向${state.skin.shortNameZh}发送一句指令，例如「新建目标 整理周报」或「开启 25 分钟专注」。",
+                            "Send a command to ${SolLabels.show(state.skin.shortNameZh)}, e.g. \"New goal: weekly report\" or \"Start 25 min focus\".",
+                        ),
                         style = SolType.Body.copy(fontSize = 13.sp, lineHeight = 19.sp),
                         color = palette.ink2,
                     )
@@ -638,15 +643,18 @@ private fun CompanionControlTab(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = if (isFocusing) "心流专注进行中" else "25 分钟专注",
+                            text = if (isFocusing) solTr("心流专注进行中", "Focus session in progress") else solTr("25 分钟专注", "25 min focus"),
                             style = SolType.BodyStrong.copy(fontSize = 15.sp),
                             color = palette.ink,
                         )
                         Text(
                             text = if (isFocusing) {
-                                "${state.name}正在静默守护 · 今日已累计 ${state.focusMinutesToday} 分钟"
+                                solTr(
+                                    "${state.name}正在静默守护 · 今日已累计 ${state.focusMinutesToday} 分钟",
+                                    "${SolLabels.show(state.name)} is watching quietly · ${state.focusMinutesToday} min today",
+                                )
                             } else {
-                                "进入安静专注时段，屏蔽非紧急打扰"
+                                solTr("进入安静专注时段，屏蔽非紧急打扰", "Enter quiet focus mode and mute non-urgent alerts")
                             },
                             style = SolType.Micro.copy(fontSize = 12.sp),
                             color = palette.ink2,
@@ -701,7 +709,7 @@ private fun CompanionControlTab(
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text(
-                                        text = "${mins} 分钟",
+                                        text = solTr("${mins} 分钟", "${mins} min"),
                                         style = SolType.Micro.copy(
                                             fontSize = 13.sp,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
@@ -727,7 +735,7 @@ private fun CompanionControlTab(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = "开始 $focusSelectedMin 分钟专注",
+                                text = solTr("开始 $focusSelectedMin 分钟专注", "Start $focusSelectedMin min focus"),
                                 style = SolType.BodyStrong.copy(fontSize = 14.sp),
                                 maxLines = 1,
                                 softWrap = false,
@@ -848,7 +856,10 @@ private fun GoalsAndTasksTab(
                     color = palette.ink,
                 )
                 Text(
-                    text = "${state.activeGoalsCount} 个活跃 · ${state.completedGoalsCount} 个已完成",
+                    text = solTr(
+                        "${state.activeGoalsCount} 个活跃 · ${state.completedGoalsCount} 个已完成",
+                        "${state.activeGoalsCount} active · ${state.completedGoalsCount} done",
+                    ),
                     style = SolType.Micro.copy(fontSize = 12.sp),
                     color = palette.ink2,
                 )
@@ -859,7 +870,7 @@ private fun GoalsAndTasksTab(
                 color = if (showCreateGoal) palette.surfaceHigh else palette.blue,
             ) {
                 Text(
-                    text = if (showCreateGoal) "收起" else "+ 新建目标",
+                    text = if (showCreateGoal) solTr("收起", "Collapse") else solTr("+ 新建目标", "+ New Goal"),
                     style = SolType.Micro.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                     color = if (showCreateGoal) palette.ink else palette.onBlue,
                     modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp),
@@ -1013,7 +1024,10 @@ private fun GoalsAndTasksTab(
                         color = palette.ink,
                     )
                     Text(
-                        text = "点击右上角「+ 新建目标」，让${state.name}为你持续跟进重要事务。",
+                        text = solTr(
+                            "点击右上角「+ 新建目标」，让${state.name}为你持续跟进重要事务。",
+                            "Tap \"+ New Goal\" above so ${SolLabels.show(state.name)} can track your important tasks.",
+                        ),
                         style = SolType.Body.copy(fontSize = 13.sp),
                         color = palette.ink2,
                     )
@@ -1157,7 +1171,7 @@ private fun MuseGoalCard(
                                 }
                             }
                             Text(
-                                text = step.title,
+                                text = ai.sol.next.i18n.SolLabels.show(step.title),
                                 style = SolType.Body.copy(
                                     fontSize = 13.5.sp,
                                     textDecoration = if (step.done) TextDecoration.LineThrough else TextDecoration.None,
@@ -1196,7 +1210,7 @@ private fun MuseGoalCard(
                         color = if (isRunning) palette.surfaceHigh else palette.blueContainer,
                     ) {
                         Text(
-                            text = if (isRunning) "暂停执行" else "自主推进",
+                            text = if (isRunning) solTr("暂停执行", "Pause") else solTr("自主推进", "Auto-advance"),
                             style = SolType.Micro.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold),
                             color = if (isRunning) palette.ink else palette.onBlueContainer,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),

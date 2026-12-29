@@ -255,6 +255,11 @@ object SolLabels {
         if (lang==SolLanguage.ZH_CN || value.isBlank()) return value
         return SolZeroBlindspotLocalizer.tr(lang,value)
     }
+    fun tr(zh:String,en:String):String {
+        val lang=current.value
+        if (lang==SolLanguage.ZH_CN) return zh
+        return SolZeroBlindspotLocalizer.tr(lang,zh,en)
+    }
     fun choice(question:String,count:Int,additional:Boolean):String {
         if(fallback!=SolLanguage.RU) return show(question)
         val rows=question.lines().mapNotNull { line ->

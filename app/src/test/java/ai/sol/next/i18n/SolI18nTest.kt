@@ -335,4 +335,77 @@ class SolI18nTest {
             }
         }
     }
+
+    @Test
+    fun englishCompositeAndExpandedPackEliminateRemainingChineseLeaks() {
+        val cjk = Regex("[\\u4e00-\\u9fff]")
+        val samples = listOf(
+            "主屏操控和虚拟屏助手均已连接",
+            "任务执行中静默生效 (0x)",
+            "省流直达 12 次",
+            "已精简 3 次",
+            "已归档 4 份任务报告 · 点击查看与导出",
+            "筛选模型名（共 42 个）",
+            "长期自主目标与定时自动化 (5)",
+            "任务队列 (2)",
+            "设置 › 账号与模型服务",
+            "任务已核验完成 · 可查看结果",
+            "千问AI平台 Coding Plan",
+            "导入 ccswitch:// 链接或 JSON 备份",
+            "已复制调用令牌",
+            "错误：已关闭",
+            "⚡ 已跳过「Skip Ad」(Demo)",
+        )
+        for (raw in samples) {
+            val translated = SolZeroBlindspotLocalizer.tr(SolLanguage.EN, raw)
+            assertFalse("EN leaked CJK for '$raw': $translated", cjk.containsMatchIn(translated))
+        }
+        // Non-English locales remain unaffected by the EN-only composite fallback.
+        assertEquals("错误：已关闭", SolZeroBlindspotLocalizer.tr(SolLanguage.ZH_CN, "错误：已关闭"))
+    }
+
+    @Test
+    fun screenshotRuntimeStepsAndDeepUiTranslateCleanlyToEnglish() {
+        val cjk = Regex("[\\u4e00-\\u9fff]")
+        val samples = listOf(
+            // Exact badges from screenshot
+            "稳步推进",
+            "智能规划",
+            "连贯操作",
+            "核验交付",
+            // Exact Steps 1-9 from screenshot
+            "系统直连 · 电池电量：23% · 充电中（交流电源） · 温度 32.5°C",
+            "达成子目标：Check today's weather an",
+            "系统直连：⚡ 已直达并执行系统语义：url (weather today)",
+            "系统直连：执行失败：安全策略已拦截该 Shell 指令（仅允许安全的只读系统查询命令）",
+            "Sol 规划师 已规划（3 步 ·） → 🖥️ 移交执行内核 执行",
+            "正在连贯执行多步界面操作：链式执行完成 1/3 步后安全熔断",
+            "核验输入 · 「https://wttr.in/?format=」↵",
+            "🛡️ 检测到安全/人机验证，已直接交由您亲自处理...",
+            "💬 向你确认：当前页面需要完成安全验证/人机核验，请您亲自验证完成后点击「我已处理」继续。",
+            // Related variants from SolGroundedAgent / SolSessionHub / SolSystemApiBridge / SolDawnTaskExecutionScreen
+            "Sol 规划师 已规划（4 步 · 45ms） → 🖥 移交独立虚拟屏内核 执行",
+            "🛡️ 检测到安全/人机验证，已直接交由您亲自处理…",
+            "💬 向你确认：当前页面需要完成安全验证/人机核验，请您亲自验证完成后点击「我已处理，继续」。",
+            "网络状态：已连接 Wi-Fi · 互联网已连通 · Wi-Fi 已开启",
+            "调整设置并核验状态（执行中）",
+            "任务创建：Check today's weather",
+            "主通道 · 稳步推进",
+            "已停在第 2 / 4 步",
+            "第 3 / 4 步",
+            // Verify solTr(x, x) with Chinese enFallback does NOT short-circuit in EN
+            "电池健康与充放电诊断",
+            "模型与多路路由中心",
+            "外部软件调用接口",
+            "蓝牙耳机中心",
+            "成果中心",
+        )
+        for (raw in samples) {
+            val translated = SolZeroBlindspotLocalizer.tr(SolLanguage.EN, raw)
+            assertFalse("EN leaked CJK for '$raw': $translated", cjk.containsMatchIn(translated))
+        }
+        // Verify solTr(zh, zh) regression guard when enFallback == zh and contains Han
+        val guarded = SolZeroBlindspotLocalizer.tr(SolLanguage.EN, "稳步推进", "稳步推进")
+        assertFalse("solTr(zh, zh) short-circuited to CJK: $guarded", cjk.containsMatchIn(guarded))
+    }
 }

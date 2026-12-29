@@ -272,7 +272,7 @@ internal fun SolExtensionHub(
         }
     }
     for(action in m.quickActions){
-        TextButton(onClick={draft(action.prompt.replace("{{input}}",input))},enabled=enabled){Text(action.label)}
+        TextButton(onClick={draft(action.prompt.replace("{{input}}",input))},enabled=enabled){Text(ai.sol.next.i18n.solTr(action.label))}
     }
     if(m.httpTools.isNotEmpty()) {
         OutlinedTextField(token,{token=it},label={Text(solTr("可选 Bearer 令牌 · 不保存","Optional bearer token · not saved"))},
@@ -311,7 +311,7 @@ internal fun SolExtensionHub(
             checkNotNull(context.getSystemService(android.content.ClipboardManager::class.java))
                 .setPrimaryClip(android.content.ClipData.newPlainText("manifest",text))
         }.isSuccess
-        android.widget.Toast.makeText(context,if(ok)"已复制 / Copied" else "请使用导出 / Use Export",
+        android.widget.Toast.makeText(context,if(ok) ai.sol.next.i18n.SolLabels.tr("已复制", "Copied") else ai.sol.next.i18n.SolLabels.tr("请使用导出", "Use Export"),
             android.widget.Toast.LENGTH_SHORT).show()
     }){show=false}
 }

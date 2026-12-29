@@ -978,7 +978,7 @@ class SolCanvasActivity : ComponentActivity() {
                             ?: "电脑配对深链格式无效，已拦截"
                         mainUiHandler.post {
                             runCatching {
-                                android.widget.Toast.makeText(app, errMsg, android.widget.Toast.LENGTH_LONG).show()
+                                android.widget.Toast.makeText(app, ai.sol.next.i18n.SolLabels.show(errMsg), android.widget.Toast.LENGTH_LONG).show()
                             }
                         }
                     }
@@ -1417,7 +1417,7 @@ class SolCanvasActivity : ComponentActivity() {
             }
         }
         if(found.size>8) android.widget.Toast.makeText(this,
-            ai.sol.next.i18n.SolLabels.show("一次共享最多读取 8 项，另有 ${found.size-8} 项未加入，请分批共享"),
+            ai.sol.next.i18n.SolLabels.tr("一次共享最多读取 8 项，另有 ${found.size-8} 项未加入，请分批共享", "Up to 8 items per share; ${found.size-8} more were skipped. Share in batches."),
             android.widget.Toast.LENGTH_LONG).show()
         return found.take(8).toList()
     }

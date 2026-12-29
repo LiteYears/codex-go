@@ -244,7 +244,7 @@ private class CircleWords(val lang:String) {
                             Row(Modifier.fillMaxWidth().heightIn(min=44.dp),verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 OrbitIcon(OrbitIconKind.SEARCH,palette.blue,21.dp)
-                                Text(if(forTask) "圈选目标" else t.title,Modifier.weight(1f),fontFamily=FontFamily.Serif,
+                                Text(ai.sol.next.i18n.solTr(if(forTask) "圈选目标" else t.title),Modifier.weight(1f),fontFamily=FontFamily.Serif,
                                     fontSize=if(short)18.sp else 22.sp,fontWeight=FontWeight.SemiBold,
                                     color=palette.ink,maxLines=2,overflow=TextOverflow.Ellipsis)
                                 TextButton(onClick=::dismiss,enabled=!finished,modifier=Modifier.testTag("circle-cancel")){Text(t.cancel)}
@@ -302,7 +302,7 @@ private class CircleWords(val lang:String) {
                                     TextButton(onClick={focus.clearFocus();relocate()},enabled=selectable && (!state.locating || dirty),
                                         modifier=Modifier.widthIn(max=108.dp).testTag("circle-locate")) {Text(t.find)}
                                 }
-                                Text(if(forTask) "仅截取所选区域。下一步可以补充语音并确认用途。" else t.privacy,style=MaterialTheme.typography.bodySmall,color=palette.ink2)
+                                Text(ai.sol.next.i18n.solTr(if(forTask) "仅截取所选区域。下一步可以补充语音并确认用途。" else t.privacy),style=MaterialTheme.typography.bodySmall,color=palette.ink2)
                                 Button(onClick={focus.clearFocus();submit()},enabled=selectable && selected?.largeEnough==true && !invalidStroke,
                                     modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("circle-submit")) {
                                     OrbitIcon(OrbitIconKind.SEARCH,palette.onBlue,18.dp)

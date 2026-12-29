@@ -157,9 +157,9 @@ fun SolStepStudioSheet(app:SolNextApp,initialGoal:String,initialSteps:List<Strin
                         }
                         if(waiting.isNotEmpty())Text(tr("等待前置步骤","Waiting for","Ожидает шаги")+" · "+waiting.joinToString(", "),style=MaterialTheme.typography.labelMedium)
                     }
-                    Text(status(row.status),style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold,
+                    Text(ai.sol.next.i18n.SolLabels.show(status(row.status)),style=MaterialTheme.typography.labelLarge,fontWeight=FontWeight.SemiBold,
                         color=if(row.status==StepStatus.FAILED)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                    if(row.message.isNotBlank())Text(row.message)
+                    if(row.message.isNotBlank())Text(ai.sol.next.i18n.SolLabels.show(row.message))
                     row.evidence?.let{Text("${it.source} · ${it.observedAt}\n${it.summary.take(700)}",style=MaterialTheme.typography.bodySmall)}
                     val stepId=row.definition.id
                     if(row.status in setOf(StepStatus.PENDING,StepStatus.WAITING_APPROVAL,StepStatus.FAILED)) {
@@ -205,7 +205,7 @@ fun SolStepStudioSheet(app:SolNextApp,initialGoal:String,initialSteps:List<Strin
             }}){Text(tr("另存为本地技能","Save as a local skill","Сохранить как локальный навык"))}
             TextButton(enabled=!running,onClick={controller=null;checked=false;editing="";readbacks=emptyMap();inputs=emptyMap()}){Text(tr("开启新一轮（重新审核）","New run (review again)","Новый запуск (проверить снова)"))}
             TextButton(onClick={launch{library=store.library()}}){Text(tr("刷新保存记录","Refresh saved records","Обновить сохраненные записи"))}
-            if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.primary)
+            if(message.isNotBlank())Text(ai.sol.next.i18n.SolLabels.show(message),color=MaterialTheme.colorScheme.primary)
             library?.let { lib ->
                 if(lib.errors.isNotEmpty())Text(tr("部分记录无法读取，原文件保留。","Some records could not be read; original files were retained.","Некоторые записи не прочитаны. Исходные файлы сохранены."))
                 WorkSection(tr("已保存的流程","Saved workflows","Сохраненные процессы"),lib.runs.size)

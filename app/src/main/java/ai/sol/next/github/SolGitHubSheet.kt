@@ -185,11 +185,11 @@ fun SolGitHubSheet(
                         color = palette.ink,
                     )
                     Text(
-                        text = if (state.connected) {
+                        text = ai.sol.next.i18n.solTr(if (state.connected) {
                             "已关联 @${state.username} · 随时看仓库、修 Issue、装最新 APK"
                         } else {
                             "连上你的 GitHub 账号，管理仓库、交电脑修代码，也能一键装开源 APK"
-                        },
+                        }),
                         style = SolType.Micro.copy(fontSize = 12.sp, lineHeight = 17.sp),
                         color = palette.ink2,
                     )
@@ -251,7 +251,7 @@ fun SolGitHubSheet(
                                 },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text(if (state.loading) "正在验证…" else "立即安全关联")
+                                Text(ai.sol.next.i18n.solTr(if (state.loading) "正在验证…" else "立即安全关联"))
                             }
                             OutlinedButton(
                                 onClick = {
@@ -314,7 +314,7 @@ fun SolGitHubSheet(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                             ) {
                                 Text(
-                                    text = if (checkingReleaseRepo != null) "检查中…" else "检查安装包",
+                                    text = ai.sol.next.i18n.solTr(if (checkingReleaseRepo != null) "检查中…" else "检查安装包"),
                                     fontSize = 12.sp,
                                     maxLines = 1,
                                     softWrap = false,
@@ -331,7 +331,10 @@ fun SolGitHubSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "最近活跃仓库（${state.repos.size}）",
+                        text = ai.sol.next.i18n.solTr(
+                            "最近活跃仓库（${state.repos.size}）",
+                            "Recently active repos (${state.repos.size})",
+                        ),
                         style = SolType.BodyStrong.copy(fontSize = 14.sp),
                         color = palette.ink,
                     )
@@ -350,7 +353,7 @@ fun SolGitHubSheet(
                         },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
                     ) {
-                        Text(if (state.loading) "同步中…" else "刷新仓库", fontSize = 12.sp)
+                        Text(ai.sol.next.i18n.solTr(if (state.loading) "同步中…" else "刷新仓库"), fontSize = 12.sp)
                     }
                 }
 
@@ -407,7 +410,7 @@ fun SolGitHubSheet(
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
-                                        text = if (repo.isPrivate) "私有" else "公开",
+                                        text = ai.sol.next.i18n.solTr(if (repo.isPrivate) "私有" else "公开"),
                                         style = SolType.Micro.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
                                         color = if (selected) palette.onBlueContainer else palette.ink2,
                                         modifier = Modifier
@@ -449,7 +452,7 @@ fun SolGitHubSheet(
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                     ) {
                                         Text(
-                                            text = if (isCheckingThis) "检查中…" else "检查安装包",
+                                            text = ai.sol.next.i18n.solTr(if (isCheckingThis) "检查中…" else "检查安装包"),
                                             fontSize = 11.5.sp,
                                             maxLines = 1,
                                             softWrap = false,
@@ -481,14 +484,14 @@ fun SolGitHubSheet(
                         ) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "版本安装包 · ${rel.repo}",
+                                    text = ai.sol.next.i18n.solTr("版本安装包 · ${rel.repo}", "Release packages · ${rel.repo}"),
                                     style = SolType.BodyStrong.copy(fontSize = 13.5.sp),
                                     color = palette.ink,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = if (rel.tag.isNotBlank()) "最新发布版本：${rel.tag} · HTTPS 校验安全安装" else "最新版本检查结果",
+                                    text = ai.sol.next.i18n.solTr(if (rel.tag.isNotBlank()) "最新发布版本：${rel.tag} · HTTPS 校验安全安装" else "最新版本检查结果"),
                                     style = SolType.Micro.copy(fontSize = 11.5.sp),
                                     color = palette.ink2,
                                 )
@@ -535,7 +538,7 @@ fun SolGitHubSheet(
                                                 overflow = TextOverflow.Ellipsis,
                                             )
                                             Text(
-                                                text = if (isDownloading) "正在校验并下载，完成后将呼出系统安装器…" else "下载后自动校验完整性并拉起系统安装确认",
+                                                text = ai.sol.next.i18n.solTr(if (isDownloading) "正在校验并下载，完成后将呼出系统安装器…" else "下载后自动校验完整性并拉起系统安装确认"),
                                                 style = SolType.Micro.copy(fontSize = 11.sp),
                                                 color = palette.ink2,
                                                 maxLines = 1,
@@ -582,7 +585,10 @@ fun SolGitHubSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "${state.selectedRepo} · 待处理动态（${visibleIssues.size}）",
+                        text = ai.sol.next.i18n.solTr(
+                            "${state.selectedRepo} · 待处理动态（${visibleIssues.size}）",
+                            "${state.selectedRepo} · Open activity (${visibleIssues.size})",
+                        ),
                         style = SolType.BodyStrong.copy(fontSize = 13.5.sp),
                         color = palette.ink,
                         maxLines = 1,
@@ -605,11 +611,11 @@ fun SolGitHubSheet(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = if (state.loading) {
+                            text = ai.sol.next.i18n.solTr(if (state.loading) {
                                 "正在加载 ${state.selectedRepo} 的待处理 Issue 与 PR…"
                             } else {
                                 "太棒了，当前仓库没有待处理的 Issue 或 PR。点击上方其他仓库可随时切换查看。"
-                            },
+                            }),
                             style = SolType.Micro.copy(fontSize = 12.sp, lineHeight = 17.sp),
                             color = palette.ink2,
                             modifier = Modifier.padding(12.dp),

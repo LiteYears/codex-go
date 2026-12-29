@@ -5,6 +5,7 @@
 
 package ai.sol.next.canvas.v8
 
+import ai.sol.next.i18n.solTr
 import ai.sol.next.BuildConfig
 import ai.sol.next.SolNextApp
 import ai.sol.next.core.frontier.SolCodeSandboxEngine
@@ -268,7 +269,7 @@ private fun FrontierSuperComputeTab(
                 color = if (fullAutopilot) DawnTokens.Green else DawnTokens.Ink,
             )
             Text(
-                if (fullAutopilot) "已开启 · 跳过确认弹窗，全速无打断自主闭环执行" else "关闭状态 · 开启后解锁零弹窗全速自动执行",
+                ai.sol.next.i18n.solTr(if (fullAutopilot) "已开启 · 跳过确认弹窗，全速无打断自主闭环执行" else "关闭状态 · 开启后解锁零弹窗全速自动执行"),
                 style = SolType.Micro.copy(fontSize = 11.sp),
                 color = DawnTokens.Ink2,
             )
@@ -459,7 +460,7 @@ private fun FrontierSkillsTab(
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("System-0 示范技能工坊 (${macros.size})", style = SolType.BodyStrong.copy(fontSize = 14.sp), color = DawnTokens.Ink)
+            Text(solTr("System-0 示范技能工坊 (${macros.size})", "System-0 Skill Studio (${macros.size})"), style = SolType.BodyStrong.copy(fontSize = 14.sp), color = DawnTokens.Ink)
             Text(ai.sol.next.i18n.SolLabels.show("支持 {{变量槽}} 自由填参，也可在报告页一键「存为技能」"), style = SolType.Micro.copy(fontSize = 11.5.sp), color = DawnTokens.Ink3)
         }
         Box(
@@ -505,10 +506,10 @@ private fun FrontierSkillsTab(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (macro.runCount > 0) {
-                    Text("已跑 ${macro.runCount} 次", style = SolType.Micro.copy(fontSize = 10.5.sp, fontFeatureSettings = "tnum"), color = DawnTokens.Ink3)
+                    Text(solTr("已跑 ${macro.runCount} 次", "Ran ${macro.runCount}x"), style = SolType.Micro.copy(fontSize = 10.5.sp, fontFeatureSettings = "tnum"), color = DawnTokens.Ink3)
                 }
             }
-            Text(macro.subtitle, style = SolType.Micro.copy(fontSize = 12.sp, lineHeight = 17.sp), color = DawnTokens.Ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(solTr(macro.subtitle), style = SolType.Micro.copy(fontSize = 12.sp, lineHeight = 17.sp), color = DawnTokens.Ink2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     Modifier
@@ -529,7 +530,7 @@ private fun FrontierSkillsTab(
                         .padding(horizontal = 13.dp, vertical = 7.dp),
                 ) {
                     Text(
-                        text = if (macro.slots.isEmpty()) "一键执行" else "填参执行 (${macro.slots.size}项)",
+                        text = ai.sol.next.i18n.solTr(if (macro.slots.isEmpty()) "一键执行" else "填参执行 (${macro.slots.size}项)"),
                         style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                         color = DawnTokens.Blue,
                     )
@@ -691,7 +692,7 @@ private fun FrontierMiniAppsTab(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${spec.title} · ${spec.category}", style = SolType.BodyStrong.copy(fontSize = 13.sp), color = DawnTokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(spec.subtitle, style = SolType.Micro.copy(fontSize = 11.sp), color = DawnTokens.Ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(solTr(spec.subtitle), style = SolType.Micro.copy(fontSize = 11.sp), color = DawnTokens.Ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box(
                     Modifier
@@ -843,7 +844,7 @@ private fun FrontierMcpA2aTab(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(srv.name, style = SolType.BodyStrong.copy(fontSize = 13.5.sp), color = DawnTokens.Ink)
-                            Text("${srv.discoveredTools.size} 个工具 · ${srv.endpointUrl}", style = SolType.Micro.copy(fontSize = 11.sp), color = DawnTokens.Ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(solTr("${srv.discoveredTools.size} 个工具 · ${srv.endpointUrl}", "${srv.discoveredTools.size} tools · ${srv.endpointUrl}"), style = SolType.Micro.copy(fontSize = 11.sp), color = DawnTokens.Ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Switch(
                             checked = srv.enabled,
@@ -1087,7 +1088,7 @@ private fun FrontierMemoryGraphTab(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Titans / MIRAS 长期惊喜记忆 (${titansEntries.size})", style = SolType.BodyStrong.copy(fontSize = 14.sp), color = DawnTokens.Ink)
+                Text(solTr("Titans / MIRAS 长期惊喜记忆 (${titansEntries.size})", "Titans / MIRAS Surprise Memory (${titansEntries.size})"), style = SolType.BodyStrong.copy(fontSize = 14.sp), color = DawnTokens.Ink)
                 Text(ai.sol.next.i18n.SolLabels.show("按信息惊奇度自动沉淀高价值偏好与结论"), style = SolType.Micro.copy(fontSize = 11.sp), color = DawnTokens.Ink3)
             }
             Box(
@@ -1116,12 +1117,12 @@ private fun FrontierMemoryGraphTab(
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(if (m.pinned) "📌 ${m.topic}" else m.topic, style = SolType.BodyStrong.copy(fontSize = 13.sp), color = DawnTokens.Ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("惊奇 ${(m.surpriseScore * 100).toInt()}%", style = SolType.Micro.copy(fontSize = 10.5.sp, fontFeatureSettings = "tnum"), color = DawnTokens.Blue)
+                        Text(solTr("惊奇 ${(m.surpriseScore * 100).toInt()}%", "Surprise ${(m.surpriseScore * 100).toInt()}%"), style = SolType.Micro.copy(fontSize = 10.5.sp, fontFeatureSettings = "tnum"), color = DawnTokens.Blue)
                     }
                     Text(m.content, style = SolType.Micro.copy(fontSize = 12.sp, lineHeight = 17.sp), color = DawnTokens.Ink2, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            if (m.pinned) "取消置顶" else "置顶",
+                            ai.sol.next.i18n.solTr(if (m.pinned) "取消置顶" else "置顶"),
                             style = SolType.Micro.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
                             color = DawnTokens.Blue,
                             modifier = Modifier.clip(SolShapes.Pill).background(DawnTokens.BlueSoft).dawnPressable(onClick = { app.titansMemory.togglePin(m.id) }, pressedScale = 0.94f).padding(horizontal = 9.dp, vertical = 4.dp),
@@ -1146,7 +1147,7 @@ private fun FrontierMemoryGraphTab(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = if (showAllMemories) "收起记忆列表" else "展开全部 ${titansEntries.size} 条记忆",
+                        text = ai.sol.next.i18n.solTr(if (showAllMemories) "收起记忆列表" else "展开全部 ${titansEntries.size} 条记忆"),
                         style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                         color = DawnTokens.Blue,
                     )
@@ -1166,7 +1167,7 @@ private fun FrontierMemoryGraphTab(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("GraphRAG 个人知识图谱 (${kgEdges.size} 条关系)", style = SolType.BodyStrong.copy(fontSize = 14.sp), color = DawnTokens.Ink)
+                Text(solTr("GraphRAG 个人知识图谱 (${kgEdges.size} 条关系)", "GraphRAG Knowledge Graph (${kgEdges.size} links)"), style = SolType.BodyStrong.copy(fontSize = 14.sp), color = DawnTokens.Ink)
                 Text(ai.sol.next.i18n.SolLabels.show("自动抽取三元组，支持 2 跳关联语义召回"), style = SolType.Micro.copy(fontSize = 11.sp), color = DawnTokens.Ink3)
             }
             Box(
@@ -1214,7 +1215,7 @@ private fun FrontierMemoryGraphTab(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = if (showAllEdges) "收起图谱关系" else "展开全部 ${kgEdges.size} 条关系",
+                        text = ai.sol.next.i18n.solTr(if (showAllEdges) "收起图谱关系" else "展开全部 ${kgEdges.size} 条关系"),
                         style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                         color = DawnTokens.Green,
                     )

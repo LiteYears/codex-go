@@ -107,7 +107,7 @@ private fun OverviewTile(
     BoxWithConstraints(modifier.fillMaxWidth().clip(shape).background(p.surfaceHigh)
         .border(if (selected) 1.5.dp else 1.dp, color, shape)
         .testTag("codex-grid-${slot.index}")
-        .clickable(enabled = enabled, role = Role.Button, onClickLabel = "查看虚拟屏 ${slot.index}") {
+        .clickable(enabled = enabled, role = Role.Button, onClickLabel = ai.sol.next.i18n.solTr("查看虚拟屏 ${slot.index}", "View screen ${slot.index}")) {
             onChoose(slot)
         }.padding(6.dp)) {
         val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -115,20 +115,20 @@ private fun OverviewTile(
         val hasImage = maxHeight >= 78.dp * scale
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("屏 ${slot.index}", color = if (selected) p.blue else p.ink,
+                Text(ai.sol.next.i18n.solTr("屏 ${slot.index}", "Screen ${slot.index}"), color = if (selected) p.blue else p.ink,
                     fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Spacer(Modifier.width(5.dp))
-                Text(status.orEmpty(), color = slot.statusColor(p), fontSize = 11.sp, lineHeight = 16.sp,
+                Text(status?.let { ai.sol.next.i18n.solTr(it) }.orEmpty(), color = slot.statusColor(p), fontSize = 11.sp, lineHeight = 16.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (hasImage) Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(5.dp)),
                 contentAlignment = Alignment.Center) {
                 val notice = slot.displayNotice(true)
-                if (notice != null) Text(notice, color = p.ink2, fontSize = 11.sp, lineHeight = 14.sp,
+                if (notice != null) Text(ai.sol.next.i18n.solTr(notice), color = p.ink2, fontSize = 11.sp, lineHeight = 14.sp,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 else key(slot.displayId, slot.previewEpoch) { OverviewFrame(pool, slot, p) }
             }
-            if (hasTitle) Text(title, color = p.ink2, fontSize = 11.sp, lineHeight = 15.sp,
+            if (hasTitle) Text(ai.sol.next.i18n.solTr(title), color = p.ink2, fontSize = 11.sp, lineHeight = 15.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -158,7 +158,7 @@ private fun OverviewFrame(pool: SolMultiVirtualScreenPool, slot: SlotView, p: Or
         }
     }
     if (!available) {
-        Text("等待画面", color = p.ink3, fontSize = 11.sp, maxLines = 1)
+        Text(ai.sol.next.i18n.solTr("等待画面", "Waiting for video"), color = p.ink3, fontSize = 11.sp, maxLines = 1)
         return
     }
     Canvas(Modifier.fillMaxSize()) {

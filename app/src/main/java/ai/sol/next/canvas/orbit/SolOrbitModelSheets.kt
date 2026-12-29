@@ -1621,7 +1621,7 @@ internal fun OrbitAddCustomModelDialog(
                                                 isDark = palette.isDark,
                                             )
                                             Text(
-                                                text = "${preset.label} · ${preset.badge}",
+                                                text = "${preset.label} · ${ai.sol.next.i18n.solTr(preset.badge)}",
                                                 style = SolType.Micro.copy(
                                                     fontSize = 12.sp,
                                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
@@ -1637,7 +1637,7 @@ internal fun OrbitAddCustomModelDialog(
 
                             activePreset?.let { preset ->
                                 Text(
-                                    text = preset.hint,
+                                    text = ai.sol.next.i18n.solTr(preset.hint),
                                     style = SolType.Micro.copy(fontSize = 12.sp, lineHeight = 17.sp),
                                     color = palette.ink3,
                                 )
@@ -1792,7 +1792,7 @@ internal fun OrbitAddCustomModelDialog(
                                     OutlinedTextField(
                                         value = modelSearch,
                                         onValueChange = { modelSearch = it },
-                                        placeholder = { Text("筛选模型名（共 ${discoveredModels.size} 个）") },
+                                        placeholder = { Text(ai.sol.next.i18n.solTr("筛选模型名（共 ${discoveredModels.size} 个）", "Filter models (${discoveredModels.size} total)")) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.fillMaxWidth(),

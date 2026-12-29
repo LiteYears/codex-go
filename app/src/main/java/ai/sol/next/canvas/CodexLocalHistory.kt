@@ -78,27 +78,27 @@ internal fun CodexLocalHistory(
                 Column(Modifier.imePadding()) {
                     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (detail != null) IconButton(onClick = { selected = null }) {
-                            Icon(SolIcons.Back, "返回历史列表")
+                            Icon(SolIcons.Back, ai.sol.next.i18n.solTr("返回历史列表", "Back to history"))
                         }
-                        Text(detail?.title ?: "codex go 本机历史", Modifier.weight(1f).padding(start = 8.dp),
+                        Text(detail?.title ?: ai.sol.next.i18n.solTr("codex go 本机历史", "codex go local history"), Modifier.weight(1f).padding(start = 8.dp),
                             fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        IconButton(onClick = onDismiss) { Icon(SolIcons.Close, "关闭历史") }
+                        IconButton(onClick = onDismiss) { Icon(SolIcons.Close, ai.sol.next.i18n.solTr("关闭历史", "Close history")) }
                     }
                     if (detail == null) {
                         OutlinedTextField(
                             value = query, onValueChange = { query = it },
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            placeholder = { Text("搜索对话标题") }, singleLine = true,
+                            placeholder = { Text(ai.sol.next.i18n.solTr("搜索对话标题", "Search chat titles")) }, singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             trailingIcon = {
                                 if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
-                                    Icon(SolIcons.Close, "清空搜索")
+                                    Icon(SolIcons.Close, ai.sol.next.i18n.solTr("清空搜索", "Clear search"))
                                 }
                             },
                         )
                         if (results.isEmpty()) {
-                            Text(if (history.isEmpty()) "当前账号暂无本机对话" else "没有匹配的对话",
+                            Text(if (history.isEmpty()) ai.sol.next.i18n.solTr("当前账号暂无本机对话", "No local chats for this account yet") else ai.sol.next.i18n.solTr("没有匹配的对话", "No matching chats"),
                                 Modifier.padding(20.dp), color = muted)
                         }
                         LazyColumn(Modifier.fillMaxWidth().weight(1f), state = listState,
@@ -108,7 +108,7 @@ internal fun CodexLocalHistory(
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        Text(date.format(Date(item.turns.last().createdAtMs)) + " · " + item.turns.size + " 轮",
+                                        Text(date.format(Date(item.turns.last().createdAtMs)) + " · " + item.turns.size + ai.sol.next.i18n.solTr(" 轮", " turns"),
                                             color = muted, fontSize = 12.sp)
                                     }
                                     Icon(SolIcons.Chevron, null, tint = muted)
@@ -117,8 +117,9 @@ internal fun CodexLocalHistory(
                             }
                         }
                     } else {
-                        val messages = remember(detail) {
-                            detail.turns.flatMap { listOf("我" to it.intentText, "codex go" to it.replyText) }
+                        val meLabel = ai.sol.next.i18n.solTr("我", "Me")
+                        val messages = remember(detail, meLabel) {
+                            detail.turns.flatMap { listOf(meLabel to it.intentText, "codex go" to it.replyText) }
                                 .filter { it.second.isNotBlank() }
                                 .map { (role, text) -> Triple(role, text, LongTextPages(text)) }
                         }
@@ -131,7 +132,7 @@ internal fun CodexLocalHistory(
                                         TextButton(onClick = {
                                             if (app.archiveOwnerKey() == owner) onQuote(text)
                                             onDismiss()
-                                        }) { Text("引用到草稿", fontSize = 13.sp) }
+                                        }) { Text(ai.sol.next.i18n.solTr("引用到草稿", "Quote to draft"), fontSize = 13.sp) }
                                     }
                                 }
                                 items(pages.count) { index ->

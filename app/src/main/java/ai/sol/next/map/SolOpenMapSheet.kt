@@ -8,6 +8,8 @@ package ai.sol.next.map
 import ai.sol.next.SolNextApp
 import ai.sol.next.canvas.orbit.OrbitPalette
 import ai.sol.next.canvas.orbit.rememberOrbitPalette
+import ai.sol.next.i18n.SolLabels
+import ai.sol.next.i18n.solTr
 import ai.sol.next.ui.theme.SolShapes
 import ai.sol.next.ui.theme.SolType
 import android.Manifest
@@ -1001,7 +1003,10 @@ fun SolOpenMapSheet(
                         ) {
                             if (queryDraft.isEmpty()) {
                                 Text(
-                                    text = "搜索地点或 ${SolOpenMapEngine.OFFLINE_LANDMARK_COUNT} 个内置离线地标",
+                                    text = solTr(
+                                        "搜索地点或 ${SolOpenMapEngine.OFFLINE_LANDMARK_COUNT} 个内置离线地标",
+                                        "Search places or ${SolOpenMapEngine.OFFLINE_LANDMARK_COUNT} built-in offline landmarks",
+                                    ),
                                     style = SolType.Body.copy(fontSize = 15.sp),
                                     color = palette.ink3,
                                     maxLines = 1,
@@ -1237,9 +1242,9 @@ fun SolOpenMapSheet(
                                 SearchGlyph(color = palette.blue, modifier = Modifier.size(16.dp))
                                 Text(
                                     text = if (state.searching) {
-                                        "正在联网检索「${queryDraft.trim()}」…"
+                                        solTr("正在联网检索「${queryDraft.trim()}」…", "Searching online for \"${queryDraft.trim()}\"…")
                                     } else {
-                                        "在线搜索更多「${queryDraft.trim()}」结果"
+                                        solTr("在线搜索更多「${queryDraft.trim()}」结果", "Search more online results for \"${queryDraft.trim()}\"")
                                     },
                                     style = SolType.Label.copy(fontSize = 14.sp),
                                     color = palette.blue,
@@ -1548,9 +1553,15 @@ private fun IdleMapBottomBar(
             )
             Text(
                 text = if (state.hasGpsFix) {
-                    "当前位置已就绪 · ${SolOpenMapEngine.OFFLINE_LANDMARK_COUNT} 离线地标"
+                    solTr(
+                        "当前位置已就绪 · ${SolOpenMapEngine.OFFLINE_LANDMARK_COUNT} 离线地标",
+                        "Location ready · ${SolOpenMapEngine.OFFLINE_LANDMARK_COUNT} offline landmarks",
+                    )
                 } else {
-                    "当前位置 · ${SolOpenMapEngine.OFFLINE_LANDMARK_COUNT} 离线地标就绪"
+                    solTr(
+                        "当前位置 · ${SolOpenMapEngine.OFFLINE_LANDMARK_COUNT} 离线地标就绪",
+                        "Current location · ${SolOpenMapEngine.OFFLINE_LANDMARK_COUNT} offline landmarks ready",
+                    )
                 },
                 style = SolType.Label.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
                 color = palette.ink,
@@ -1665,7 +1676,7 @@ private fun SelectedPlaceBottomCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = "起点：${state.selectedOrigin.name}",
+                            text = solTr("起点：${state.selectedOrigin.name}", "Start: ${SolLabels.show(state.selectedOrigin.name)}"),
                             style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                             color = palette.blue,
                             maxLines = 1,
@@ -1752,7 +1763,14 @@ private fun SelectedPlaceBottomCard(
                     Spacer(Modifier.width(8.dp))
                 }
                 Text(
-                    text = if (hasValidOrigin) "规划${state.travelMode.labelZh}路线" else "先定位再规划路线",
+                    text = if (hasValidOrigin) {
+                        solTr(
+                            "规划${state.travelMode.labelZh}路线",
+                            "Plan ${SolLabels.show(state.travelMode.labelZh)} route",
+                        )
+                    } else {
+                        solTr("先定位再规划路线", "Locate first to plan route")
+                    },
                     style = SolType.BodyStrong.copy(fontSize = 15.5.sp),
                 )
             }
@@ -1903,7 +1921,7 @@ private fun ActiveRouteBottomCard(
                     modifier = Modifier.height(48.dp),
                 ) {
                     Text(
-                        text = if (stepsExpanded) "收起步骤" else "路线步骤",
+                        text = if (stepsExpanded) solTr("收起步骤", "Hide steps") else solTr("路线步骤", "Route steps"),
                         style = SolType.Label.copy(fontSize = 14.sp),
                         color = palette.ink,
                     )
@@ -1993,7 +2011,7 @@ private fun ActiveRouteBottomCard(
                     modifier = Modifier.height(46.dp),
                 ) {
                     Text(
-                        text = if (stepsExpanded) "收起" else "步骤",
+                        text = if (stepsExpanded) solTr("收起", "Hide") else solTr("步骤", "Steps"),
                         style = SolType.Label.copy(fontSize = 14.sp),
                         color = palette.ink,
                     )
@@ -2243,7 +2261,7 @@ private fun MapSettingsPopoverCard(
             // Dual WGS-84 & GCJ-02 Coordinate Inspector
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "双坐标系 · $focusTitle",
+                    text = solTr("双坐标系 · $focusTitle", "Dual CRS · ${SolLabels.show(focusTitle)}"),
                     style = SolType.Label.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                     color = palette.ink2,
                     maxLines = 1,
@@ -2315,12 +2333,18 @@ private fun MapSettingsPopoverCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "离线缓存 ${SolOpenMapEngine.formatCacheSizeMb(state.cachedTileBytes)}",
+                            text = solTr(
+                                "离线缓存 ${SolOpenMapEngine.formatCacheSizeMb(state.cachedTileBytes)}",
+                                "Offline cache ${SolOpenMapEngine.formatCacheSizeMb(state.cachedTileBytes)}",
+                            ),
                             style = SolType.BodyStrong.copy(fontSize = 14.5.sp),
                             color = palette.ink,
                         )
                         Text(
-                            text = "${state.cachedTileCount} 个本地瓦片 · 100 MB 自动 LRU",
+                            text = solTr(
+                                "${state.cachedTileCount} 个本地瓦片 · 100 MB 自动 LRU",
+                                "${state.cachedTileCount} local tiles · 100 MB auto LRU",
+                            ),
                             style = SolType.Caption.copy(fontSize = 12.sp),
                             color = palette.ink3,
                         )
@@ -2343,7 +2367,7 @@ private fun MapSettingsPopoverCard(
 
             // Attribution
             Text(
-                text = "Sol 原生引擎 · ${state.activeLayer.attribution}",
+                text = solTr("Sol 原生引擎 · ${state.activeLayer.attribution}", "Sol Native Engine · ${SolLabels.show(state.activeLayer.attribution)}"),
                 style = SolType.Caption.copy(fontSize = 12.sp),
                 color = palette.ink3,
                 maxLines = 1,

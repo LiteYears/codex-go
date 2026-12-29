@@ -6,6 +6,8 @@
 package ai.sol.next.canvas.orbit
 
 import ai.sol.next.SolNextApp
+import ai.sol.next.i18n.SolLabels
+import ai.sol.next.i18n.solTr
 import ai.sol.next.os.SolOsAccessibilityService
 import ai.sol.next.ui.theme.SolShapes
 import ai.sol.next.ui.theme.SolType
@@ -144,9 +146,10 @@ internal fun OrbitGkdAdSkipSheet(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = if (a11yConnected) {
-                                if (cfg.enabled) "✓ 跳过引擎运行中" else "无障碍已开启（总开关已暂停）"
+                                if (cfg.enabled) solTr("✓ 跳过引擎运行中", "✓ Skip engine running")
+                                else solTr("无障碍已开启（总开关已暂停）", "Accessibility on (master switch paused)")
                             } else {
-                                "⚠ 请先开启无障碍服务，GKD 规则才会生效"
+                                solTr("⚠ 请先开启无障碍服务，GKD 规则才会生效", "⚠ Enable Accessibility service to activate GKD rules")
                             },
                             style = SolType.BodyStrong.copy(fontSize = 13.5.sp),
                             color = if (a11yConnected) palette.green else palette.amber,
@@ -154,12 +157,21 @@ internal fun OrbitGkdAdSkipSheet(
                         Text(
                             text = if (a11yConnected) {
                                 if (cfg.customRules.isNotEmpty() && coverage.second > 0) {
-                                    "已匹配本机 ${coverage.second} 个应用（${coverage.first} 条规则生效中）"
+                                    solTr(
+                                        "已匹配本机 ${coverage.second} 个应用（${coverage.first} 条规则生效中）",
+                                        "Matched ${coverage.second} installed apps (${coverage.first} active rules)",
+                                    )
                                 } else {
-                                    "打开任意应用时将自动匹配开屏与弹窗跳过规则"
+                                    solTr(
+                                        "打开任意应用时将自动匹配开屏与弹窗跳过规则",
+                                        "Automatically matches splash & popup skip rules on launch",
+                                    )
                                 }
                             } else {
-                                "导入规则后必须在系统「无障碍」中开启 Sol Next 服务才能自动点击跳过"
+                                solTr(
+                                    "导入规则后必须在系统「无障碍」中开启 Sol Next 服务才能自动点击跳过",
+                                    "Enable the Sol Next Accessibility service in Settings to auto-skip",
+                                )
                             },
                             style = SolType.Micro.copy(fontSize = 11.5.sp),
                             color = palette.ink2,
@@ -202,7 +214,7 @@ internal fun OrbitGkdAdSkipSheet(
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(ai.sol.next.i18n.SolLabels.show("今日已跳过"), style = SolType.Micro.copy(fontSize = 11.5.sp), color = palette.ink3)
                         Text(
-                            text = "${cfg.todaySkipCount} 次",
+                            text = solTr("${cfg.todaySkipCount} 次", "${cfg.todaySkipCount}"),
                             style = SolType.Title.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
                             color = palette.blue,
                         )
@@ -217,7 +229,7 @@ internal fun OrbitGkdAdSkipSheet(
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(ai.sol.next.i18n.SolLabels.show("累计跳过 / 规则数"), style = SolType.Micro.copy(fontSize = 11.5.sp), color = palette.ink3)
                         Text(
-                            text = "${cfg.totalSkipCount} 次 · ${cfg.customRules.size + 45}+ 条",
+                            text = solTr("${cfg.totalSkipCount} 次 · ${cfg.customRules.size + 45}+ 条", "${cfg.totalSkipCount} skips · ${cfg.customRules.size + 45}+ rules"),
                             style = SolType.Title.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
                             color = palette.green,
                         )
@@ -235,36 +247,36 @@ internal fun OrbitGkdAdSkipSheet(
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     GkdToggleRow(
                         palette = palette,
-                        title = "规则订阅自动更新",
-                        subtitle = "定时自动检测已导入的订阅链接并静默更新，始终保持最新跳过规则",
+                        title = solTr("规则订阅自动更新", "Auto-update subscriptions"),
+                        subtitle = solTr("定时自动检测已导入的订阅链接并静默更新，始终保持最新跳过规则", "Silently check imported subscription links and keep skip rules up to date"),
                         checked = cfg.autoUpdateEnabled,
                         onCheckedChange = { app.gkdAdSkip.setAutoUpdateEnabled(it) },
                     )
                     GkdToggleRow(
                         palette = palette,
-                        title = "开屏广告毫秒级跳过",
-                        subtitle = "仅在进入应用前 6.5 秒内触发，精准避开正文误触",
+                        title = solTr("开屏广告毫秒级跳过", "Skip splash ads instantly"),
+                        subtitle = solTr("仅在进入应用前 6.5 秒内触发，精准避开正文误触", "Triggers only in the first 6.5s after launch to avoid accidental taps"),
                         checked = cfg.splashAdEnabled,
                         onCheckedChange = { app.gkdAdSkip.setSplashAdEnabled(it) },
                     )
                     GkdToggleRow(
                         palette = palette,
-                        title = "青少年模式弹窗自动关闭",
-                        subtitle = "自动点掉各 App 首次启动的青少年/未成年人提示",
+                        title = solTr("青少年模式弹窗自动关闭", "Dismiss teen mode popups"),
+                        subtitle = solTr("自动点掉各 App 首次启动的青少年/未成年人提示", "Automatically dismiss first-launch youth mode prompts"),
                         checked = cfg.teenModeEnabled,
                         onCheckedChange = { app.gkdAdSkip.setTeenModeEnabled(it) },
                     )
                     GkdToggleRow(
                         palette = palette,
-                        title = "版本更新 / 好评弹窗自动跳过",
-                        subtitle = "遇到「发现新版本」「以后再说」「暂不升级」自动收起",
+                        title = solTr("版本更新 / 好评弹窗自动跳过", "Skip update & rating prompts"),
+                        subtitle = solTr("遇到「发现新版本」「以后再说」「暂不升级」自动收起", "Auto-dismiss \"New version\", \"Later\", and \"Not now\" dialogs"),
                         checked = cfg.updateDialogEnabled,
                         onCheckedChange = { app.gkdAdSkip.setUpdateDialogEnabled(it) },
                     )
                     GkdToggleRow(
                         palette = palette,
-                        title = "跳过时轻量提示",
-                        subtitle = "成功跳过广告时在底部短暂提示已跳过规则名",
+                        title = solTr("跳过时轻量提示", "Show brief skip toast"),
+                        subtitle = solTr("成功跳过广告时在底部短暂提示已跳过规则名", "Briefly display the matched rule name when an ad is skipped"),
                         checked = cfg.showToastOnSkip,
                         onCheckedChange = { app.gkdAdSkip.setShowToastOnSkip(it) },
                     )
@@ -296,15 +308,18 @@ internal fun OrbitGkdAdSkipSheet(
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
                                 Text(
-                                    text = "✓ 已加载「${cfg.subscriptionName.ifBlank { "自定义订阅" }}」$verStr 共 ${cfg.customRules.size} 条规则",
+                                    text = solTr(
+                                        "✓ 已加载「${cfg.subscriptionName.ifBlank { "自定义订阅" }}」$verStr 共 ${cfg.customRules.size} 条规则",
+                                        "✓ Loaded \"${cfg.subscriptionName.ifBlank { "Custom subscription" }.let { SolLabels.show(it) }}\"$verStr (${cfg.customRules.size} rules)",
+                                    ),
                                     style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                                     color = palette.green,
                                 )
                                 val statusLine = buildString {
-                                    if (cfg.lastUpdateStatus.isNotBlank()) append(cfg.lastUpdateStatus)
+                                    if (cfg.lastUpdateStatus.isNotBlank()) append(SolLabels.show(cfg.lastUpdateStatus))
                                     if (cfg.subscriptionUrl.isNotBlank()) {
                                         if (isNotEmpty()) append(" · ")
-                                        append(if (cfg.autoUpdateEnabled) "自动更新已开启" else "自动更新已关闭")
+                                        append(if (cfg.autoUpdateEnabled) SolLabels.tr("自动更新已开启", "Auto-update on") else SolLabels.tr("自动更新已关闭", "Auto-update off"))
                                     }
                                 }
                                 if (statusLine.isNotBlank()) {
@@ -329,7 +344,7 @@ internal fun OrbitGkdAdSkipSheet(
                             onClick = {
                                 if (importing || checkingUpdate) return@Button
                                 importing = true
-                                feedbackMsg = "正在拉取并解析 GKD 规则…"
+                                feedbackMsg = SolLabels.tr("正在拉取并解析 GKD 规则…", "Fetching and parsing GKD rules…")
                                 feedbackOk = true
                                 scope.launch {
                                     val (ok, msg) = app.gkdAdSkip.importSubscription(subInput)
@@ -343,14 +358,14 @@ internal fun OrbitGkdAdSkipSheet(
                             colors = ButtonDefaults.buttonColors(containerColor = palette.blue, contentColor = palette.onBlue),
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text(if (importing) "解析中…" else "导入 / 同步订阅", fontSize = 13.sp)
+                            Text(if (importing) solTr("解析中…", "Parsing…") else solTr("导入 / 同步订阅", "Import / Sync"), fontSize = 13.sp)
                         }
                         if (cfg.subscriptionUrl.isNotBlank()) {
                             OutlinedButton(
                                 onClick = {
                                     if (importing || checkingUpdate) return@OutlinedButton
                                     checkingUpdate = true
-                                    feedbackMsg = "正在检查订阅最新版本…"
+                                    feedbackMsg = SolLabels.tr("正在检查订阅最新版本…", "Checking for subscription updates…")
                                     feedbackOk = true
                                     scope.launch {
                                         val (ok, msg) = app.gkdAdSkip.checkAndAutoUpdate(force = true)
@@ -363,7 +378,7 @@ internal fun OrbitGkdAdSkipSheet(
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(0.8.dp, palette.border),
                             ) {
-                                Text(if (checkingUpdate) "更新中…" else "检查更新", fontSize = 13.sp, color = palette.blue)
+                                Text(if (checkingUpdate) solTr("更新中…", "Updating…") else solTr("检查更新", "Check updates"), fontSize = 13.sp, color = palette.blue)
                             }
                         }
                         if (cfg.customRules.isNotEmpty()) {
@@ -372,7 +387,7 @@ internal fun OrbitGkdAdSkipSheet(
                                     app.gkdAdSkip.clearCustomSubscription()
                                     subInput = ""
                                     feedbackOk = true
-                                    feedbackMsg = "已清空外部订阅（内置规则继续生效）"
+                                    feedbackMsg = SolLabels.tr("已清空外部订阅（内置规则继续生效）", "Custom subscription cleared (built-in rules remain active)")
                                 },
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(0.8.dp, palette.border),
@@ -397,9 +412,9 @@ internal fun OrbitGkdAdSkipSheet(
                     excludeInput = app.gkdAdSkip.state.value.excludedPackages.sorted().joinToString(", ")
                     feedbackOk = true
                     feedbackMsg = if (savedCount == 0) {
-                        "✓ 已清空白名单"
+                        SolLabels.tr("✓ 已清空白名单", "✓ Allowlist cleared")
                     } else {
-                        "✓ 已保存白名单（$savedCount 个应用不跳过广告）"
+                        SolLabels.tr("✓ 已保存白名单（$savedCount 个应用不跳过广告）", "✓ Allowlist saved ($savedCount apps excluded)")
                     }
                 }
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -423,7 +438,7 @@ internal fun OrbitGkdAdSkipSheet(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "已生效：${cfg.excludedPackages.size} 个应用",
+                            text = solTr("已生效：${cfg.excludedPackages.size} 个应用", "Active: ${cfg.excludedPackages.size} apps"),
                             style = SolType.Micro.copy(fontSize = 11.5.sp),
                             color = palette.ink3,
                         )

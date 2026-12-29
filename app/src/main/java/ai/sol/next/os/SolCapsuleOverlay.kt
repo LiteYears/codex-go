@@ -2487,7 +2487,7 @@ class SolCapsuleOverlay(private val service: SolOsAccessibilityService) {
         transientPetNoticeUntilMs = SystemClock.uptimeMillis() + 5_000L
         cardStatus?.text = "✦ $reply"
         runCatching {
-            android.widget.Toast.makeText(service, reply, android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(service, ai.sol.next.i18n.SolLabels.show(reply), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -2746,7 +2746,7 @@ class SolCapsuleOverlay(private val service: SolOsAccessibilityService) {
 
     private fun controlButton(label:String,selected:Boolean=false,action:()->Unit):TextView = TextView(service).apply {
         val t=currentPalette()
-        text=ai.sol.next.i18n.SolLabels.show(label);contentDescription=label;gravity=Gravity.CENTER
+        val shown=ai.sol.next.i18n.SolLabels.show(label);text=shown;contentDescription=shown;gravity=Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP,11.5f)
         setTextColor(if(selected)t.onBlue else t.ink)
         background=roundedBg(if(selected)t.blue else t.btnNeutralFill,t.cardBorder,10)
@@ -3182,7 +3182,7 @@ class SolCapsuleOverlay(private val service: SolOsAccessibilityService) {
             "已关闭悬浮窗，可在灵宠中控随时重新开启"
         }
         runCatching {
-            android.widget.Toast.makeText(service, hint, android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(service, ai.sol.next.i18n.SolLabels.show(hint), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 

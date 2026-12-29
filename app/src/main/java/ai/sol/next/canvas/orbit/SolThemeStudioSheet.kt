@@ -332,7 +332,7 @@ fun SolThemeStudioSheet(
                         color = activeSpec.ink2,
                     )
                     Text(
-                        text = "${SolThemePreset.entries.size} 款原创",
+                        text = ai.sol.next.i18n.solTr("${SolThemePreset.entries.size} 款原创", "${SolThemePreset.entries.size} originals"),
                         style = SolType.Hint.copy(fontSize = 12.sp),
                         color = activeSpec.ink3,
                     )

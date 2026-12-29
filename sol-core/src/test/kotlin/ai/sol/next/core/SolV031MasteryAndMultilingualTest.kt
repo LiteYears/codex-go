@@ -127,7 +127,14 @@ class SolV031MasteryAndMultilingualTest {
         assertTrue(explicit!!.candidate.profileId == "p_flash")
         assertTrue(explicit.effort == "high")
 
-        val blocked = candidates.first().copy(profileId = "blocked", modelId = "deepseek-pro")
+        val customDeepSeek = candidates.first().copy(profileId = "custom_ds", modelId = "deepseek-pro")
+        assertTrue(ai.sol.next.core.hyper.SolBuilderModelSelector.selectForSoftwareBuilder(
+            "custom_ds", "high", candidates + customDeepSeek)?.candidate?.profileId == "custom_ds")
+        val blocked = candidates.first().copy(
+            profileId = "blocked",
+            baseUrl = "https://api.deepseek.com/v1",
+            modelId = "deepseek-pro",
+        )
         assertTrue(ai.sol.next.core.hyper.SolBuilderModelSelector.selectForSoftwareBuilder(
             "blocked", "high", candidates + blocked) == null)
 

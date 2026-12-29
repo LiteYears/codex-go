@@ -81,7 +81,7 @@ import java.io.File
                 }
                 }
                 if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
-                if(note.isNotBlank())Text(note)
+                if(note.isNotBlank())Text(ai.sol.next.i18n.SolLabels.show(note))
             }
             if(rows.isNotEmpty())item {
                 val confirmed=included.count {it.reviewed && it.id !in duplicates && ReceiptReview.valid(it)}
@@ -96,7 +96,7 @@ import java.io.File
                 WorkPanel {
                     Text("${row.source} · ${row.page}/${row.pages}",style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold)
                     if(row.pages>rows.count {it.fileId==row.fileId})Text(tr("此 PDF 其余页面尚未采集","Remaining PDF pages were not captured","Остальные страницы PDF не обработаны"),color=MaterialTheme.colorScheme.error)
-                    if(row.error.isNotBlank())Text(row.error,color=MaterialTheme.colorScheme.error)
+                    if(row.error.isNotBlank())Text(ai.sol.next.i18n.SolLabels.show(row.error),color=MaterialTheme.colorScheme.error)
                     if(row.id in duplicates)Text(tr("疑似重复，请打开原件后排除重复项或纠正票号。","Possible duplicate. Check originals, then exclude a copy or correct its ID.","Возможный повтор. Сверьте оригиналы и исключите копию или исправьте номер."),color=MaterialTheme.colorScheme.error)
                     WorkActions {
                         TextButton(enabled=row.fileId.isNotBlank(),onClick={note=app.fileAssistant.openEntryExternally(row.fileId).second}){Text(tr("打开原件","Open original","Открыть оригинал"))}

@@ -1038,7 +1038,10 @@ private fun InlineMiniCockpitCapsule(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = "待你确认 · ${firstApproval.actionTitle}",
+                        text = ai.sol.next.i18n.solTr(
+                            "待你确认 · ${firstApproval.actionTitle}",
+                            "Needs approval · ${ai.sol.next.i18n.SolLabels.show(firstApproval.actionTitle)}",
+                        ),
                         style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                         color = palette.amber,
                         maxLines = 1,
@@ -1120,7 +1123,10 @@ private fun InlineMiniCockpitCapsule(
                 ) {
                     if (promptDraft.isEmpty()) {
                         Text(
-                            text = "发条指令给${state.skin.shortNameZh}…",
+                            text = ai.sol.next.i18n.solTr(
+                                "发条指令给${state.skin.shortNameZh}…",
+                                "Send a command to ${ai.sol.next.i18n.SolLabels.show(state.skin.shortNameZh)}…",
+                            ),
                             style = SolType.Micro.copy(fontSize = 12.5.sp),
                             color = palette.ink3,
                             maxLines = 1,

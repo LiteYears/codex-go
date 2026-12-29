@@ -4152,7 +4152,7 @@ private fun CcSwitchProfileEditorOverlay(
                             shape = RoundedCornerShape(12.dp),
                             color = if (slot == purpose) ed.obsidianBg else ed.segmentTrack,
                         ) {
-                            Text(label, color = if (slot == purpose) ed.obsidianFg else palette.ink,
+                            Text(ai.sol.next.i18n.SolLabels.show(label), color = if (slot == purpose) ed.obsidianFg else palette.ink,
                                 style = SolType.Micro.copy(fontSize = 12.sp),
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
                         }
@@ -4208,7 +4208,7 @@ private fun CcSwitchProfileEditorOverlay(
                                     style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
                                     color = if (sel) ed.obsidianFg else palette.ink)
                                 val detail = preset.defaultChatModel.ifBlank { preset.url.toHttpUrlOrNull()?.host.orEmpty() }
-                                if (detail.isNotBlank()) Text(detail, style = SolType.Micro,
+                                if (detail.isNotBlank()) Text(ai.sol.next.i18n.SolLabels.show(detail), style = SolType.Micro,
                                     color = if (sel) ed.obsidianFg else palette.ink2)
                                 if (preset.sourceClients.isNotEmpty()) {
                                     val shownClients = preset.sourceClients.take(3).joinToString(" · ")

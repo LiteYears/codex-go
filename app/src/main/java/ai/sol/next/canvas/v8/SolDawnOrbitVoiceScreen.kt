@@ -2267,7 +2267,7 @@ fun SolDawnCapabilitySheet(
                     Text(ai.sol.next.i18n.SolLabels.show("游戏直通舱"), style = SolType.Micro.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = DawnTokens.Ink2)
                     Spacer(Modifier.weight(1f))
                     Text(
-                        text = if (gameActive) "后台虚拟屏实时托管" else "默认后台独立屏运行",
+                        text = ai.sol.next.i18n.solTr(if (gameActive) "后台虚拟屏实时托管" else "默认后台独立屏运行"),
                         style = SolType.Micro.copy(fontSize = 11.sp),
                         color = if (gameActive) DawnTokens.Green else DawnTokens.Ink3,
                     )
@@ -2505,7 +2505,7 @@ fun SolDawnRoutinesSheet(
                                     .padding(horizontal = 8.dp, vertical = 3.dp),
                             ) {
                                 Text(
-                                    text = if (routine.repeatDaily) "每天" else "单次",
+                                    text = ai.sol.next.i18n.solTr(if (routine.repeatDaily) "每天" else "单次"),
                                     style = SolType.Micro.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
                                     color = if (routine.repeatDaily) DawnTokens.Blue else DawnTokens.Ink2,
                                 )
@@ -2541,7 +2541,10 @@ fun SolDawnRoutinesSheet(
                             )
                             if (routine.lastSummary.isNotBlank()) {
                                 Text(
-                                    text = "上次：${routine.lastSummary}",
+                                    text = ai.sol.next.i18n.solTr(
+                                        "上次：${routine.lastSummary}",
+                                        "Last: ${ai.sol.next.i18n.SolLabels.show(routine.lastSummary)}",
+                                    ),
                                     style = SolType.Micro.copy(fontSize = 11.sp),
                                     color = DawnTokens.Green,
                                     maxLines = 1,
@@ -2727,7 +2730,7 @@ fun SolDawnRoutinesSheet(
                 Column(Modifier.weight(1f)) {
                     Text(ai.sol.next.i18n.SolLabels.show("每天重复执行"), style = SolType.Body.copy(fontSize = 14.sp), color = DawnTokens.Ink)
                     Text(
-                        if (repeatDaily) "每天同一时间自动触发" else "仅执行一次后自动关闭",
+                        ai.sol.next.i18n.solTr(if (repeatDaily) "每天同一时间自动触发" else "仅执行一次后自动关闭"),
                         style = SolType.Micro.copy(fontSize = 11.sp),
                         color = DawnTokens.Ink3,
                     )
@@ -2976,7 +2979,7 @@ internal fun DawnTextField(
         )
         if (!errorText.isNullOrBlank()) {
             Text(
-                text = errorText,
+                text = ai.sol.next.i18n.SolLabels.show(errorText),
                 style = SolType.Micro.copy(fontSize = 11.5.sp),
                 color = DawnTokens.Red,
                 modifier = Modifier.padding(start = 4.dp),

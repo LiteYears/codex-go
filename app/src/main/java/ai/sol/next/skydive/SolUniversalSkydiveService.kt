@@ -407,7 +407,7 @@ class SolUniversalSkydiveService : Service() {
 
         fun abortStart(error: String): Int {
             _state.value = SolUniversalSkydiveState(active = false, statusText = error, lastError = error)
-            main.post { Toast.makeText(applicationContext, error, Toast.LENGTH_LONG).show() }
+            main.post { Toast.makeText(applicationContext, ai.sol.next.i18n.SolLabels.show(error), Toast.LENGTH_LONG).show() }
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -3241,7 +3241,7 @@ class SolUniversalSkydiveService : Service() {
             activeSlotId = null,
         )
         if (reason != null && !pillShown) {
-            main.post { Toast.makeText(applicationContext, reason, Toast.LENGTH_SHORT).show() }
+            main.post { Toast.makeText(applicationContext, ai.sol.next.i18n.SolLabels.show(reason), Toast.LENGTH_SHORT).show() }
         }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

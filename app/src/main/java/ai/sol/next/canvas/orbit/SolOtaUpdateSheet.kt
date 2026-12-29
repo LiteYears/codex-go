@@ -509,7 +509,7 @@ internal fun SolOtaUpdateSheet(
                     else -> solTr("安装未完成。请检查系统安装权限和可用空间后重试。",
                         "Installation did not finish. Check installation permissions and free space, then retry.")
                 }
-                Text(notice, color = palette.ink, style = SolType.Body, modifier = Modifier.testTag("solnext-update-install-message"))
+                Text(ai.sol.next.i18n.solTr(notice), color = palette.ink, style = SolType.Body, modifier = Modifier.testTag("solnext-update-install-message"))
             } else if (apkReady) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),

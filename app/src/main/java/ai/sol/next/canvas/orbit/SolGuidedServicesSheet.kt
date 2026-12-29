@@ -241,7 +241,7 @@ internal fun SolGuidedServicesSheet(
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
-            Toast.makeText(context, "无法打开浏览器：$url", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, ai.sol.next.i18n.SolLabels.tr("无法打开浏览器：$url", "Unable to open browser: $url"), Toast.LENGTH_SHORT).show()
         }
     }
 

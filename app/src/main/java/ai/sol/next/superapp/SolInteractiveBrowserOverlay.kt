@@ -1955,11 +1955,11 @@ fun SolInteractiveBrowserOverlay(
                                 ) {
                                     if (commandDraft.isEmpty()) {
                                         Text(
-                                            text = if (st.humanTakeover) {
+                                            text = ai.sol.next.i18n.solTr(if (st.humanTakeover) {
                                                 "可选补充交回指令（如：已登录，继续点击发布）…"
                                             } else {
                                                 "让 Sol 在当前网页做什么？（不关闭页面）"
-                                            },
+                                            }),
                                             color = ink.copy(alpha = 0.45f),
                                             fontSize = 12.sp,
                                             maxLines = 1,

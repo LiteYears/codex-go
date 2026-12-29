@@ -8,6 +8,8 @@ package ai.sol.next.media
 import ai.sol.next.SolNextApp
 import ai.sol.next.canvas.orbit.OrbitPalette
 import ai.sol.next.canvas.orbit.rememberOrbitPalette
+import ai.sol.next.i18n.SolLabels
+import ai.sol.next.i18n.solTr
 import ai.sol.next.ui.theme.SolShapes
 import ai.sol.next.ui.theme.SolSwitch
 import ai.sol.next.ui.theme.SolType
@@ -891,7 +893,7 @@ private fun NowPlayingStageTab(
                             modifier = Modifier.weight(1f),
                         ) {
                             Text(
-                                text = "${mins} 分钟",
+                                text = solTr("${mins} 分钟", "${mins} min"),
                                 style = SolType.Micro.copy(
                                     fontSize = 12.sp,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
@@ -1072,7 +1074,7 @@ private fun HeroSoundstageCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = current?.title ?: "准备聆听母带级原声",
+                        text = current?.title ?: solTr("准备聆听母带级原声", "Ready for master-grade audio"),
                         style = SolType.Title.copy(
                             fontSize = 20.sp,
                             lineHeight = 25.sp,
@@ -1084,7 +1086,7 @@ private fun HeroSoundstageCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = current?.artistOrSource ?: "轻点播放或前往曲库扫描手机无损音乐",
+                        text = current?.artistOrSource ?: solTr("轻点播放或前往曲库扫描手机无损音乐", "Tap play or scan your library for lossless music"),
                         style = SolType.Caption.copy(fontSize = 14.sp, lineHeight = 18.sp),
                         color = stageMuted,
                         maxLines = 1,
@@ -1247,14 +1249,14 @@ private fun MasteringConsoleTab(
                     color = palette.ink,
                 )
                 Text(
-                    text = "输出校准：${state.outputAcousticLabel}",
+                    text = solTr("输出校准：${state.outputAcousticLabel}", "Output: ${SolLabels.show(state.outputAcousticLabel)}"),
                     style = SolType.Micro.copy(fontSize = 11.5.sp, fontFamily = FontFamily.Monospace),
                     color = palette.blue,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "当前调声：${state.activeMasteringSummary}",
+                    text = solTr("当前调声：${state.activeMasteringSummary}", "Mastering: ${SolLabels.show(state.activeMasteringSummary)}"),
                     style = SolType.Micro.copy(fontSize = 11.5.sp),
                     color = palette.ink2,
                     maxLines = 1,
@@ -1304,7 +1306,7 @@ private fun MasteringConsoleTab(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "10 段 64-bit 参量均衡 · ${cfg.eqPreset}",
+                text = solTr("10 段 64-bit 参量均衡 · ${cfg.eqPreset}", "10-Band 64-bit Parametric EQ · ${SolLabels.show(cfg.eqPreset)}"),
                 style = SolType.Label.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                 color = palette.ink,
             )
@@ -2082,7 +2084,7 @@ private fun LibraryAndDiscoveryTab(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(
-            text = if (state.crawling) "正在扫描手机无损音乐与视频…" else "扫描手机无损音乐与视频",
+            text = if (state.crawling) solTr("正在扫描手机无损音乐与视频…", "Scanning lossless music & videos…") else solTr("扫描手机无损音乐与视频", "Scan lossless music & videos"),
             style = SolType.BodyStrong.copy(fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold),
             maxLines = 1,
             softWrap = false,
@@ -2123,7 +2125,7 @@ private fun LibraryAndDiscoveryTab(
                 modifier = Modifier.weight(1f),
             ) {
                 Text(
-                    text = if (showAddAudioUrl) "收起直链" else "+ 添加音频链接",
+                    text = if (showAddAudioUrl) solTr("收起直链", "Hide URL") else solTr("+ 添加音频链接", "+ Add audio URL"),
                     fontSize = 12.5.sp,
                     color = palette.ink,
                     maxLines = 1,
@@ -2224,7 +2226,7 @@ private fun LibraryAndDiscoveryTab(
                 modifier = Modifier.weight(1f),
             ) {
                 Text(
-                    text = if (showAddVideoUrl) "收起直链" else "+ 添加视频链接",
+                    text = if (showAddVideoUrl) solTr("收起直链", "Hide URL") else solTr("+ 添加视频链接", "+ Add video URL"),
                     fontSize = 12.5.sp,
                     color = palette.ink,
                     maxLines = 1,
@@ -2393,7 +2395,7 @@ private fun LibraryAndDiscoveryTab(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = if (state.crawling) "正在安全提取…" else "安全提取公开媒体",
+                        text = if (state.crawling) solTr("正在安全提取…", "Extracting safely…") else solTr("安全提取公开媒体", "Extract public media"),
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -2578,7 +2580,7 @@ private fun FullscreenVideoActiveBanner(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "全屏播放中 · $title",
+                text = solTr("全屏播放中 · $title", "Fullscreen · $title"),
                 style = SolType.BodyStrong.copy(fontSize = 13.sp),
                 color = palette.ink,
                 maxLines = 1,

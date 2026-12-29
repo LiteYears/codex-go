@@ -200,19 +200,33 @@ class SolArchitectureAndPolicyUpgradeTest {
         assertEquals(emptyList<String>(), SolProviderGateway.filterAllowedModels(
             listOf("deepseek-pro"), "https://api.deepseek.com/v1"))
         val official = "https://api.deepseek.com/v1"
+        val managedOfficial = "https://api.solnext.app/v1"
+        val customRelay = "https://relay.example.com/v1"
+        assertFalse(SolProviderGateway.isAllowedDeepSeekModel("deepseek-chat", official))
+        assertFalse(SolProviderGateway.isAllowedDeepSeekModel("deepseek-chat", managedOfficial))
+        assertTrue(SolProviderGateway.isAllowedDeepSeekModel("deepseek-chat", customRelay))
+        assertTrue(SolProviderGateway.isAllowedDeepSeekModel("deepseek-reasoner", "https://openrouter.ai/api/v1"))
+        assertTrue(SolProviderGateway.isAllowedDeepSeekModel("deepseek-r1:8b", "http://127.0.0.1:11434/v1"))
+        assertEquals("deepseek-chat", SolProviderGateway.enforceDeepSeekV41Flash("deepseek-chat", customRelay))
+        assertEquals("deepseek-flash", SolProviderGateway.enforceDeepSeekV41Flash("deepseek-chat", official))
+        assertEquals("deepseek-flash", SolProviderGateway.enforceDeepSeekV41Flash("deepseek-chat", managedOfficial))
         assertFalse(SolProviderGateway.selectableModel("deepseek-flash", official, emptyList()))
         assertFalse(SolProviderGateway.selectableModel("deepseek-flash:pro", official, null))
         assertTrue(SolProviderGateway.selectableModel("deepseek-flash", official, listOf("deepseek-flash")))
         assertTrue(SolProviderGateway.selectableModel("custom-model", "https://relay.example/v1", emptyList()))
-        // Model discovery filtering removes disallowed DeepSeek variants
-        val filtered = SolProviderGateway.filterAllowedModels(
+        assertTrue(SolProviderGateway.selectableModel("deepseek-chat", customRelay, emptyList()))
+        // Model discovery filtering removes disallowed DeepSeek variants on official endpoints,
+        // while preserving all DeepSeek variants on custom BYOK / non-official endpoints.
+        val officialFiltered = SolProviderGateway.filterAllowedModels(
             listOf("gpt-5.4", "deepseek-chat", "deepseek-reasoner", "deepseek-flash", "claude-sonnet-4-6"),
-            "https://relay.example.com/v1",
+            official,
         )
-        assertEquals(listOf("gpt-5.4", "deepseek-flash", "claude-sonnet-4-6"), filtered)
+        assertEquals(listOf("deepseek-flash"), officialFiltered)
+        val relayModels = listOf("gpt-5.4", "deepseek-chat", "deepseek-reasoner", "deepseek-flash", "claude-sonnet-4-6")
+        assertEquals(relayModels, SolProviderGateway.filterAllowedModels(relayModels, customRelay))
         assertEquals(
             versionedFlashIds.take(5),
-            SolProviderGateway.filterAllowedModels(versionedFlashIds.take(5), "https://relay.example.com/v1"),
+            SolProviderGateway.filterAllowedModels(versionedFlashIds.take(5), customRelay),
         )
 
         // All built-in presets & BYOK defaults comply with DeepSeek V4.1 Flash exclusive policy

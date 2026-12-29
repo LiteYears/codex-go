@@ -1473,11 +1473,11 @@ private fun OrbitConversationTurn(
                     }
                     isRunning -> {
                         Text(
-                            text = statusHint.ifBlank { if (isTaskTurn) {
+                            text = statusHint.takeIf { it.isNotBlank() }?.let { solTr(it) } ?: if (isTaskTurn) {
                                 solTr("正在规划步骤并同步虚拟屏状态…", "Planning steps & syncing virtual display…")
                             } else {
                                 solTr("正在思考…", "Thinking…")
-                            } },
+                            },
                             style = SolType.Body.copy(fontSize = 15.sp, lineHeight = 22.sp),
                             color = palette.ink3,
                         )
@@ -1492,7 +1492,7 @@ private fun OrbitConversationTurn(
                                 "No AI model configured yet. Please open Settings -> Models to add an API key or local model.",
                             )
                         } else {
-                            solTr(errorMsg, errorMsg)
+                            solTr(errorMsg)
                         }
                         Column(
                             modifier = Modifier
@@ -1754,7 +1754,7 @@ private fun OrbitExecutionAccordion(
     }
     val liveStatusHeadline = remember(statusHint, parsedLogs) {
         val raw = statusHint.ifBlank { parsedLogs.lastOrNull()?.text.orEmpty() }
-        if (raw.isBlank()) "正在为你规划最优执行方案…"
+        if (raw.isBlank()) ai.sol.next.i18n.SolLabels.tr("正在为你规划最优执行方案…", "Planning the best execution path…")
         else ai.sol.next.core.hyper.SolHumanStepNarrator.humanize(raw).headline
     }
     val hasParallelSteps = remember(humanLogs) { humanLogs.any { it.second.isParallel } }
@@ -1809,10 +1809,10 @@ private fun OrbitExecutionAccordion(
     }
 
     val headerLabel = when {
-        replaySessionActive && replayIndex in humanLogs.indices -> humanLogs[replayIndex].second.headline
-        isRunning -> solTr(liveStatusHeadline, liveStatusHeadline)
+        replaySessionActive && replayIndex in humanLogs.indices -> solTr(humanLogs[replayIndex].second.headline)
+        isRunning -> solTr(liveStatusHeadline)
         isStopped -> solTr("已停止本次执行，可展开查看过程", "Stopped · Tap to expand steps")
-        else -> humanLogs.lastOrNull()?.second?.headline ?: solTr("点此展开查看全部执行过程", "Tap to expand full execution trace")
+        else -> humanLogs.lastOrNull()?.second?.headline?.let { solTr(it) } ?: solTr("点此展开查看全部执行过程", "Tap to expand full execution trace")
     }
 
     Column(
@@ -2221,7 +2221,7 @@ private fun OrbitExecutionAccordion(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Text(
-                                        text = solTr(human.stageTag, human.stageTag),
+                                        text = solTr(human.stageTag),
                                         style = SolType.Micro.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
                                         color = if (!isReplayFuture && (human.isParallel || isActiveTail)) palette.onBlueContainer else palette.ink3,
                                         modifier = Modifier
@@ -2236,7 +2236,7 @@ private fun OrbitExecutionAccordion(
                                     )
                                 }
                                 Text(
-                                    text = human.headline,
+                                    text = solTr(human.headline),
                                     style = SolType.Body.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                                     color = if (isActiveTail) palette.ink else palette.ink2,
                                 )
@@ -3070,7 +3070,7 @@ private fun OrbitGenUiCard(
             )
         }
         if (spec.subtitle.isNotBlank()) {
-            Text(text = spec.subtitle, style = SolType.Micro.copy(fontSize = 12.sp), color = palette.ink2)
+            Text(text = ai.sol.next.i18n.solTr(spec.subtitle), style = SolType.Micro.copy(fontSize = 12.sp), color = palette.ink2)
         }
         if (spec.metrics.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

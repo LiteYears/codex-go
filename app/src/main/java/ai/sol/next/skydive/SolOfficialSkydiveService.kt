@@ -427,7 +427,7 @@ class SolOfficialSkydiveService : Service() {
                         activeSlotId = null,
                     )
                 }
-                main.post { Toast.makeText(applicationContext, "请先完成无线调试连接，即可在虚拟屏开启官方 Skydive", Toast.LENGTH_SHORT).show() }
+                main.post { Toast.makeText(applicationContext, ai.sol.next.i18n.SolLabels.tr("请先完成无线调试连接，即可在虚拟屏开启官方 Skydive", "Connect Wireless debugging first to start official Skydive on a virtual screen"), Toast.LENGTH_SHORT).show() }
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -1386,7 +1386,7 @@ class SolOfficialSkydiveService : Service() {
                 )
                 _voiceLevels.value = ZERO_LEVELS
                 SolSkydiveWidget.refresh(appCtx)
-                Toast.makeText(appCtx, failMsg, Toast.LENGTH_LONG).show()
+                Toast.makeText(appCtx, ai.sol.next.i18n.SolLabels.show(failMsg), Toast.LENGTH_LONG).show()
             }
         }
         val reconnect = {
@@ -1484,14 +1484,14 @@ class SolOfficialSkydiveService : Service() {
                             slotId = retiringSlot, muted = previousMuted)
                     }.isSuccess
                     val notice = if (requested) "正在尝试全模型模式" else "全模型模式启动失败"
-                    Toast.makeText(applicationContext, "$message\n$notice", Toast.LENGTH_LONG).show()
+                    Toast.makeText(applicationContext, "${ai.sol.next.i18n.SolLabels.show(message)}\n${ai.sol.next.i18n.SolLabels.show(notice)}", Toast.LENGTH_LONG).show()
                 }
             }
             if (retiringPeer == null) main.post { fallback() } else retiringPeer.release(fallback)
         } else {
             retiringPeer?.close()
             if (reason != null && !pillShown) {
-                main.post { Toast.makeText(applicationContext, reason, Toast.LENGTH_SHORT).show() }
+                main.post { Toast.makeText(applicationContext, ai.sol.next.i18n.SolLabels.show(reason), Toast.LENGTH_SHORT).show() }
             }
         }
         Log.i("SolSkydive", "$message · $frameCount frames · peak $peak fps")
