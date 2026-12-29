@@ -31,6 +31,32 @@ class MobileComputerUseShareTest {
         route, "high", false, 0,
     )
 
+    @Test fun onlyTheMountedComputerLeaseCanBeYieldedForAFreshRead() {
+        val grant = MobileComputerUseShare.State("alice@1", "abc-123", slot, recipient = chosen()) { true }
+        val shown = MobileComputerUseShare.Preview("alice@1", "abc-123", slot.id,
+            slot.displayId, slot.previewEpoch, slot.appPkg)
+        fun eligible(screen: String = "", live: SlotView? = slot, owner: String = grant.owner,
+                     thread: String = grant.threadId, route: SelectedBuilderRoute? = chosen(),
+                     preview: MobileComputerUseShare.Preview? = shown,
+                     state: MobileComputerUseShare.State = grant) =
+            state.mayYieldRead(owner, thread, screen, route, preview, live)
+        assertTrue(eligible())
+        assertTrue(eligible("1"))
+        assertTrue(eligible(slot.id))
+        assertFalse(eligible("2"))
+        assertFalse(eligible(thread = "other"))
+        assertFalse(eligible(owner = "bob"))
+        assertFalse(eligible(route = chosen(profile = "other")))
+        assertFalse(eligible(preview = null))
+        assertFalse(eligible(preview = shown.copy(generation = 1)))
+        assertFalse(eligible(live = slot.copy(controlEpoch = slot.controlEpoch + 1)))
+        assertFalse(eligible(live = slot.copy(isSecureProtected = true)))
+        assertFalse(eligible(live = slot.copy(taskActive = true)))
+        assertFalse(eligible(live = slot.copy(appPkg = "other")))
+        assertFalse(eligible(state = MobileComputerUseShare.State("alice@1", "abc-123", slot,
+            mirror = true, recipient = chosen()) { true }))
+    }
+
     @Test fun sameThreadDoesNotTransferMcpOrNativeLeaseToAnotherRoute() {
         assertFalse(session().acceptsRoute(chosen(), primary = true))
         for (native in listOf(false, true)) {
@@ -198,10 +224,23 @@ class MobileComputerUseShareTest {
         val types = properties.getValue("type").jsonObject.getValue("enum").jsonArray
         assertTrue(JsonPrimitive("screenshot") in types)
         assertTrue(JsonPrimitive("click") in types)
+        assertTrue(JsonPrimitive("gesture") in types)
+        val duration = properties.getValue("duration_ms").jsonObject
+        assertEquals(JsonPrimitive(100), duration["minimum"])
+        assertEquals(JsonPrimitive(1200), duration["maximum"])
+        val tracks = properties.getValue("tracks").jsonObject
+        assertEquals(JsonPrimitive(5), tracks["maxItems"])
+        val path = tracks.getValue("items").jsonObject
+        assertEquals(JsonPrimitive(64), path["maxItems"])
+        val point = path.getValue("items").jsonObject
+        assertTrue(JsonPrimitive("ms") in point.getValue("required").jsonArray)
+        assertEquals(JsonPrimitive(1200), point.getValue("properties").jsonObject.getValue("ms").jsonObject["maximum"])
         assertFalse(JsonPrimitive("click_node") in types)
         assertFalse(JsonPrimitive("long_click_node") in types)
         assertFalse("node_id" in properties)
         val shared = MobileComputerUseShare.schema(includeImage = false)
+        assertEquals(tracks, shared["tracks"])
+        assertEquals(duration, shared["duration_ms"])
         assertTrue("node_id" in shared)
         assertTrue(JsonPrimitive("click_node") in shared.getValue("type").jsonObject.getValue("enum").jsonArray)
     }

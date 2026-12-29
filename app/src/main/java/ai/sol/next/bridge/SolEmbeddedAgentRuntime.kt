@@ -1236,7 +1236,16 @@ class SolEmbeddedAgentRuntime(
                         val reporting = liveGoal != null && (watch || op in setOf("tap", "double_tap", "do_steps"))
                         // The regular tool still picks and validates its target. A live read
                         // returns the current frame without first sleeping for watch_ms.
-                        val input = if (watch && reporting) JsonObject(args - "watch_ms") else args
+                        var input = if (watch && reporting) JsonObject(args - "watch_ms") else args
+                        if (cliRead && owner != null && threadId != null && op == "read_screen") {
+                            val pinned = app.computerUseShare.yieldForRead(
+                                owner, threadId, args.stringField("screen").orEmpty(), activeSelected,
+                            ) { activeTurn.get() === turn && ownsAccount() && workbench.resolveDesktopRoute() == turn.selected }
+                            if (pinned == "") return@runBlocking ai.sol.next.bg.SkydiveVirtualCore.ToolResult(
+                                false, "The current screen is busy or no longer yours. No input sent.",
+                            )
+                            if (pinned != null) input = JsonObject(input + ("screen" to JsonPrimitive(pinned)))
+                        }
                         followScreen(app.skydiveCore.execute(input, allowImage = allowFrames, feedOwner = feedOwner) { title, detail ->
                             app.session.requestConfirmation(title = title, detail = detail)
                         }, report = reporting)
@@ -3173,6 +3182,7 @@ class SolEmbeddedAgentRuntime(
         val name: String,
         val arguments: String,
         val namespace: String? = null,
+        val patchInput: String? = null,
     )
 
     internal enum class LocaleWriteResult {
@@ -4709,9 +4719,13 @@ class SolEmbeddedAgentRuntime(
                     "SELF-OPTIMIZATION & SELF-COMPILATION: A complete, git-initialized copy of your own Codex Go source code (Android Kotlin/Compose, sol-core, Rust, codex-mobile, Gradle) is automatically synced on-device at \$SOL_SOURCE_DIR (symlinked as codex-go-source/ inside workspace and \$HOME; snapshot archive also mirrored under /sdcard/CodexGo/ when writable). When asked to inspect, optimize, patch, test, or compile yourself, work directly in \$SOL_SOURCE_DIR and use bash scripts/self-build-on-device.sh (--status, --test-web, --rehydrate-assets, --bootstrap-sdk, --build-apk), then install self-built APKs via sol_device_shell (pm install -r). SYSTEM SAFETY INVARIANT: Never mutate persistent global Android system display, refresh-rate, animation-scale, SurfaceFlinger, or wm Display-0 settings via sol_device_shell (such mutations survive app uninstallation and can break the user's phone); fix bugs strictly inside Codex Go's own source code. " +
                     "Infer intent from ordinary conversation. Users need not say 虚拟屏 or switch modes. Answer advice, coding and how-to requests such as 怎么在淘宝搜索耳机 without operating the phone. A request to check live account data such as 帮我查一下我的 QQ 等级 is a read-only app task. " +
                     "For phone tasks, use the installed sol-android-phone skill. Android CLI development commands for a desktop SDK, ADB, emulator, or Android Studio are host tools and do not imply those tools are available in this phone session. " +
-                    (if (androidComputerUse) "Android Computer Use includes observe, act, computer and cua_js. Skydive can open apps on a virtual screen. " +
-                        "For live updates, after opening and starting the app task call android_computer_use.follow once, then end your turn. " +
+                    (if (androidComputerUse) "Android Computer Use supports observe and act. Skydive can open apps on a virtual screen. " +
+                        "For live updates, after opening and starting the app task use the listed Android Computer Use follow tool once, then end your turn. " +
                         "Use report for ongoing brief updates, resume to act after the next change. Never poll for live reports. " else "") +
+                    "For offline MOBA practice use sol_vscreen_skydive directly: open_app if needed, read_screen, " +
+                    "then moba_training with the returned package, state and requested duration. Verify the counters. " +
+                    "For simultaneous fingers use the Android Computer Use act tool with one gesture action. Use visible controls for play, " +
+                    "without inspecting game code or queuing a match. " +
                     LIVE_SCREEN_GUIDANCE + " " + BOUNDED_LIVE_LOOKUP_GUIDANCE + " " +
                     "CAPTCHA & LOGIN BOUNDARY: Strictly respect CAPTCHA/login gates — never attempt to bypass a CAPTCHA; if a visible CAPTCHA or login wall blocks one channel, pause cleanly to ask the user to complete it while still presenting everything already gathered from other channels. " +
                     "When a one-time request needs an installed Android app, such as 帮我在淘宝搜索耳机, automatically call the listed sol_bridge tool ending in sol_vscreen_exec (or sol_vscreen_skydive directly for fastest control). For one new, authorized single-app goal, the main CLI calls sol_vscreen_exec directly with await_result=true or sol_vscreen_skydive directly. Skip spawn_agent, preliminary inspect and planning calls. Keep dependent steps on one screen. Never substitute shell input, adb or a browser for an Android app task. " +
@@ -5945,7 +5959,7 @@ class SolEmbeddedAgentRuntime(
             add(stepTool())
             add(mcpTool(
                 name = ai.sol.next.bg.SkydiveVirtualCore.TOOL_NAME,
-                description = "Skydive + NOCA virtual-screen turbo execution core: fast hybrid 3-tier touch (native ACTION_CLICK -> Shell v21 >=55ms gesture -> recovery), ripple-immune 8x8 pixel-diff settle, fused post-screen UI tree with state_id freshness lock (catches app switches & same-app popups), local zero-capture zoom magnification + zoom_id coordinate mapping + focused OCR, Set-of-Mark visual rescue, optional per-step expect assertions (changed/region_changed/text/any_text/gone/pkg/focused), and pre-validated single-turn batch do_steps (up to 12 actions). Supports open_app, open_url, read_screen, zoom, tap(element|nx,ny|zoom_id), double_tap, long_press, type_text(text,element?,submit?), scroll, swipe, path_drag, pinch, press, wait_for, find, collect, screenshot, annotate_screen, and do_steps.",
+                description = "Skydive + NOCA virtual-screen turbo execution core: fast hybrid 3-tier touch (native ACTION_CLICK -> Shell v21 >=55ms gesture -> recovery), ripple-immune 8x8 pixel-diff settle, fused post-screen UI tree with state_id freshness lock (catches app switches & same-app popups), local zero-capture zoom magnification + zoom_id coordinate mapping + focused OCR, Set-of-Mark visual rescue, optional per-step expect assertions (changed/region_changed/text/any_text/gone/pkg/focused), and pre-validated single-turn batch do_steps (up to 12 actions). Supports open_app, open_url, read_screen, zoom, tap(element|nx,ny|zoom_id), double_tap, long_press, type_text(text,element?,submit?), scroll, swipe, path_drag, pinch, press, wait_for, find, collect, screenshot, annotate_screen, do_steps, and moba_training for short local joystick/aim practice in an already open game training mode.",
                 props = ai.sol.next.bg.SkydiveVirtualCore.mcpSchema(),
                 required = listOf("op"),
             ))
@@ -6203,7 +6217,9 @@ class SolEmbeddedAgentRuntime(
 
         // Codex 0.177 groups MCP functions in namespaces. Chat-style providers only know flat
         // names. Build the same request-local mapping for the catalog, call history and replies.
-        internal data class WireTool(val group: String?, val name: String, val schema: JsonObject)
+        internal data class WireTool(
+            val group: String?, val name: String, val schema: JsonObject, val customPatch: Boolean = false,
+        )
 
         internal fun toolCatalog(request: JsonObject): Map<String, WireTool> {
             val catalog = linkedMapOf<String, WireTool>()
@@ -6219,6 +6235,11 @@ class SolEmbeddedAgentRuntime(
             }
             val tools = (request["tools"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
             tools.forEach { register(it, null) }
+            val patches = tools.filter(ChatPatch::declared)
+            if (patches.isNotEmpty()) {
+                require(patches.size == 1 && ChatPatch.NAME !in catalog)
+                catalog[ChatPatch.NAME] = WireTool(null, ChatPatch.NAME, ChatPatch.schema, customPatch = true)
+            }
             for (t in tools) {
                 if (t["type"]?.jsonPrimitive?.contentOrNull != "namespace") continue
                 val group = t["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: continue
@@ -6303,11 +6324,19 @@ class SolEmbeddedAgentRuntime(
             }
 
         private fun restoreNamespaces(calls: List<ParsedToolCall>, request: JsonObject?): List<ParsedToolCall> {
-            if (request == null || calls.isEmpty()) return calls
+            if (calls.isEmpty()) return calls
+            if (request == null) {
+                require(calls.none { it.name == ChatPatch.NAME })
+                return calls
+            }
             val catalog = toolCatalog(request)
+            if (calls.any { it.name == ChatPatch.NAME }) require(calls.distinctBy { it.callId }.size == calls.size)
             return calls.map { call ->
-                val tool = resolveWireTool(catalog, call.name) ?: return@map call
-                call.copy(name = tool.name, namespace = tool.group)
+                val tool = resolveWireTool(catalog, call.name)
+                if (call.name == ChatPatch.NAME) requireNotNull(tool)
+                if (tool == null) return@map call
+                val patch = if (tool.customPatch) ChatPatch.input(call.arguments, call.callId, request) else null
+                call.copy(name = tool.name, namespace = tool.group, patchInput = patch)
             }
         }
 
@@ -6408,14 +6437,16 @@ class SolEmbeddedAgentRuntime(
             ) { throw RejectedChatRequest(it) }
             val messages = mutableListOf<JsonObject>()
             val instructions = responsesReq["instructions"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
-            if (instructions.isNotBlank()) {
+            val catalog = toolCatalog(responsesReq)
+            val phoneHints = if (managed) managedPhoneToolHints(catalog.keys) else ""
+            if (instructions.isNotBlank() || phoneHints.isNotEmpty()) {
                 messages += buildJsonObject {
                     put("role", "system")
-                    put("content", instructions)
+                    put("content", listOf(instructions, phoneHints).filter { it.isNotBlank() }.joinToString("\n\n"))
                 }
             }
-            val catalog = toolCatalog(responsesReq)
             val callNameById = mutableMapOf<String, String>()
+            val pendingPatches = mutableSetOf<String>()
             val inputEl = responsesReq["input"]?.let { if (it is JsonArray) ChatAttachments.groupInput(it) else it }
             if (inputEl is JsonPrimitive) {
                 messages += buildJsonObject {
@@ -6447,7 +6478,8 @@ class SolEmbeddedAgentRuntime(
                 val deferredMedia = mutableListOf<Pair<Int, JsonElement>>()
                 attachments.hasCurrentToolMedia = (lastUser + 1..inputEl.lastIndex).any { i ->
                     val item = inputEl[i] as? JsonObject ?: return@any false
-                    (item["type"] == JsonPrimitive("function_call_output") && ChatAttachments.hasMedia(item["output"])) ||
+                    ((item["type"] == JsonPrimitive("function_call_output") ||
+                        item["type"] == JsonPrimitive("custom_tool_call_output")) && ChatAttachments.hasMedia(item["output"])) ||
                         (item["role"] == JsonPrimitive("tool") && ChatAttachments.hasMedia(item["content"]))
                 }
                 if (lastUser > 0) {
@@ -6462,7 +6494,11 @@ class SolEmbeddedAgentRuntime(
                     val type = item["type"]?.jsonPrimitive?.contentOrNull.orEmpty()
                     val toolMessage = item["role"] == JsonPrimitive("tool") && type in setOf("", "message")
                     when (if (toolMessage) "function_call_output" else type) {
-                        "function_call" -> {
+                        "function_call", "custom_tool_call" -> {
+                            val custom = type == "custom_tool_call"
+                            if (custom && (item["name"] != JsonPrimitive(ChatPatch.NAME) ||
+                                item["namespace"] !in listOf(null, JsonNull) ||
+                                catalog[ChatPatch.NAME]?.customPatch != true)) continue
                             val callId = item["call_id"]?.jsonPrimitive?.contentOrNull
                                 ?: item["id"]?.jsonPrimitive?.contentOrNull
                                 ?: "call_${UUID.randomUUID().toString().take(8)}"
@@ -6471,7 +6507,13 @@ class SolEmbeddedAgentRuntime(
                             val fnName = catalog.entries.firstOrNull {
                                 it.value.group == group && it.value.name == rawName
                             }?.key ?: rawName
-                            val fnArgs = item["arguments"]?.jsonPrimitive?.contentOrNull ?: "{}"
+                            val fnArgs = if (custom) {
+                                val id = (item["call_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                                val patch = (item["input"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                                if (id.isNullOrBlank() || patch == null || callId in callNameById) continue
+                                pendingPatches += callId
+                                buildJsonObject { put("input", patch) }.toString()
+                            } else item["arguments"]?.jsonPrimitive?.contentOrNull ?: "{}"
                             callNameById[callId] = fnName
                             pendingAssistantToolCalls += buildJsonObject {
                                 put("id", callId)
@@ -6482,9 +6524,10 @@ class SolEmbeddedAgentRuntime(
                                 })
                             }
                         }
-                        "function_call_output" -> {
-                            flushPendingCalls()
+                        "function_call_output", "custom_tool_call_output" -> {
                             val callId = item[if (toolMessage) "tool_call_id" else "call_id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                            if (type == "custom_tool_call_output" && !pendingPatches.remove(callId)) continue
+                            flushPendingCalls()
                             val outVal = item[if (toolMessage) "content" else "output"]
                             // Preserve the tool role, id and ordering. Never promote tool content
                             // to a user instruction, stringify binary payloads or replay old actions.
@@ -6588,6 +6631,10 @@ class SolEmbeddedAgentRuntime(
             val calls = msg?.get("tool_calls")?.jsonArray?.mapNotNull { tcEl ->
                 val tc = tcEl as? JsonObject ?: return@mapNotNull null
                 val fn = tc["function"]?.jsonObject ?: return@mapNotNull null
+                if (fn["name"] == JsonPrimitive(ChatPatch.NAME)) {
+                    require(tc["type"] == JsonPrimitive("function") && (tc["id"] as? JsonPrimitive)?.isString == true)
+                    require(choice["finish_reason"] == JsonPrimitive("tool_calls"))
+                }
                 ParsedToolCall(
                     callId = tc["id"]?.jsonPrimitive?.contentOrNull ?: "call_${UUID.randomUUID().toString().take(8)}",
                     name = fn["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
@@ -6711,39 +6758,43 @@ class SolEmbeddedAgentRuntime(
             }
 
             for (tc in toolCalls) {
+                val field = if (tc.patchInput != null) "input" else "arguments"
+                val kind = if (tc.patchInput != null) "custom_tool_call" else "function_call"
+                val topic = if (tc.patchInput != null) "custom_tool_call_input" else "function_call_arguments"
+                val data = tc.patchInput ?: tc.arguments
                 val itemId = "fc_${UUID.randomUUID().toString().replace("-", "").take(12)}"
                 emit("response.output_item.added", buildJsonObject {
                     put("type", "response.output_item.added")
                     put("output_index", outIdx)
                     put("item", buildJsonObject {
-                        put("type", "function_call")
+                        put("type", kind)
                         put("id", itemId)
                         put("call_id", tc.callId)
                         put("name", tc.name)
                         tc.namespace?.let { put("namespace", it) }
-                        put("arguments", "")
+                        put(field, "")
                         put("status", "in_progress")
                     })
                 })
-                emit("response.function_call_arguments.delta", buildJsonObject {
-                    put("type", "response.function_call_arguments.delta")
+                emit("response.$topic.delta", buildJsonObject {
+                    put("type", "response.$topic.delta")
                     put("item_id", itemId)
                     put("output_index", outIdx)
-                    put("delta", tc.arguments)
+                    put("delta", data)
                 })
-                emit("response.function_call_arguments.done", buildJsonObject {
-                    put("type", "response.function_call_arguments.done")
+                emit("response.$topic.done", buildJsonObject {
+                    put("type", "response.$topic.done")
                     put("item_id", itemId)
                     put("output_index", outIdx)
-                    put("arguments", tc.arguments)
+                    put(field, data)
                 })
                 val doneCall = buildJsonObject {
-                    put("type", "function_call")
+                    put("type", kind)
                     put("id", itemId)
                     put("call_id", tc.callId)
                     put("name", tc.name)
                     tc.namespace?.let { put("namespace", it) }
-                    put("arguments", tc.arguments)
+                    put(field, data)
                     put("status", "completed")
                 }
                 emit("response.output_item.done", buildJsonObject {

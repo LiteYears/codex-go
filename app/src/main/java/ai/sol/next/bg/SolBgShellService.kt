@@ -1361,17 +1361,20 @@ class SolBgShellService(
     private class TimedOwner {
         @Volatile var cancelled = false
         var cancelPointers: (() -> Unit)? = null
+
+        @Synchronized fun cancel() {
+            cancelled = true
+            val release = cancelPointers
+            cancelPointers = null
+            // Consume before dispatch, even if InputDispatcher fails to acknowledge.
+            release?.invoke()
+        }
     }
     private val timedOwners = ConcurrentHashMap<Int, TimedOwner>()
 
     /** A manual stream has priority. End its predecessor before the first live DOWN is sent. */
     private fun interruptTimedTouch(displayId: Int) {
-        val owner = timedOwners[displayId] ?: return
-        synchronized(owner) {
-            owner.cancelled = true
-            owner.cancelPointers?.invoke()
-            owner.cancelPointers = null
-        }
+        timedOwners[displayId]?.cancel()
     }
 
     /** Retain the six-int track ABI. A one-int capability query produces no input on any helper. */
@@ -1379,21 +1382,46 @@ class SolBgShellService(
         if (!permitsInput(displayId)) return false
         if (!ownDisplay(displayId)) return false
         if (tracksFlat.size == 1 && tracksFlat[0] == SolTouchTimeline.MAGIC && totalDurationMs == 0L) return true
+        if (totalDurationMs == 0L && tracksFlat.contentEquals(intArrayOf(SolTouchTimeline.MAGIC, -2))) return true
         val plan = SolTouchTimeline.decode(tracksFlat) ?: return false
         return playTimedTouch(displayId, plan)
     }
 
+    override fun injectGuardedMultiTouch(
+        displayId: Int, tracksFlat: IntArray, guard: ISolInputGuard?,
+    ): Boolean {
+        if (guard == null || !ownDisplay(displayId) || !permitsInput(displayId)) return false
+        val plan = SolTouchTimeline.decode(tracksFlat) ?: return false
+        if (plan.rotation !in 0..3 || plan.paths.any { it.end > 1_200L }) return false
+        return playTimedTouch(displayId, plan, guard = guard)
+    }
+
     /** One input owner per display; full trajectories never fall back to a shortened swipe. */
-    private fun playTimedTouch(displayId: Int, plan: SolTouchTimeline.Plan, smooth: Boolean = false): Boolean {
+    private fun playTimedTouch(
+        displayId: Int, plan: SolTouchTimeline.Plan, smooth: Boolean = false, guard: ISolInputGuard? = null,
+    ): Boolean {
         if (!ownDisplay(displayId)) return false
         val display = synchronized(displays) { displays[displayId] } ?: return false
         val rotation = display.display.rotation
         if (plan.rotation >= 0 && plan.rotation != rotation) return false
         val owner = TimedOwner()
+        val binder = guard?.asBinder()
+        if (guard != null && binder == null) return false
+        // Bind death to this particular gesture, never a successor on the same display.
+        val death = IBinder.DeathRecipient { runCatching { owner.cancel() } }
         val touch = TouchBuffer(displayId, plan.paths.size, 0.18f, 36f)
         if (timedOwners.putIfAbsent(displayId, owner) != null) return false
         fun bound() = synchronized(displays) { displays[displayId] === display }
         fun owns() = !owner.cancelled && bound() && display.display.isValid && display.display.rotation == rotation
+        var lastCheck = 0L
+        fun authorized(): Boolean {
+            if (guard == null) return true
+            lastCheck = SystemClock.uptimeMillis()
+            return !owner.cancelled && guard.active()
+        }
+        // A stationary hold produces no MOVE events. Poll while parked too.
+        fun stillActive() = owns() && (guard == null ||
+            SystemClock.uptimeMillis() - lastCheck < 12L || authorized())
         var downTime = 0L
         var lastEventTime = 0L
         fun send(frame: SolTouchTimeline.Event): Boolean {
@@ -1422,17 +1450,20 @@ class SolBgShellService(
         }
         var focus: Pair<Int?, Boolean>? = null
         return try {
+            binder?.linkToDeath(death, 0)
             val live = directTouchSessions[displayId]
             if (liveTouchSessions[displayId]?.running == true ||
                 (live != null && synchronized(live.lock) { live.active.isNotEmpty() })) return false
             pulseDisplayAwake(displayId, wakeIfAsleep = false)
             focus = captureLegacyDisplay0FocusGuard()
-            playDisplayTouch(vdCallbackHandler, plan, ::owns,
+            playDisplayTouch(vdCallbackHandler, plan, ::stillActive,
                 hz = touchRefreshHz(displayId), smooth = smooth) { frame ->
+                // Never call back into the app under the owner lock. A manual
+                // takeover may cancel us during the callback, so recheck below.
+                if (frame.kind != SolTouchTimeline.Kind.CANCEL && !authorized()) return@playDisplayTouch false
                 synchronized(owner) {
                     if (frame.kind == SolTouchTimeline.Kind.CANCEL) {
-                        owner.cancelPointers?.invoke()
-                        owner.cancelPointers = null
+                        owner.cancel()
                         true
                     } else if (!owns() || !permitsInput(displayId)) false
                     else {
@@ -1457,7 +1488,8 @@ class SolBgShellService(
             }
         } catch (_: Exception) { false }
         finally {
-            try { interruptTimedTouch(displayId) } finally { timedOwners.remove(displayId, owner) }
+            runCatching { binder?.unlinkToDeath(death, 0) }
+            try { owner.cancel() } finally { timedOwners.remove(displayId, owner) }
             focus?.let { restoreDefaultDisplayFocusIfLegacy(displayId, it.first, it.second, settleMs = if (smooth) 12L else 0L) }
         }
     }

@@ -334,6 +334,7 @@ fun SolOrbitLoginGateScreen(
                                 "Run Codex CLI on your phone and work across apps on virtual screens."),
                                 color = palette.ink2, textAlign = TextAlign.Center,
                                 style = SolType.Body.copy(fontSize = 14.sp, lineHeight = 20.sp))
+                            BuiltInTrialNotice(palette, textAlign = TextAlign.Center)
                         }
                     } else OrbitArrivalTitle(globalCopy.loginWelcomeTitle, palette, Modifier.padding(top = 2.dp))
                     OrbitOnboardingStepHeader(palette, 1, Modifier.padding(top = 6.dp))

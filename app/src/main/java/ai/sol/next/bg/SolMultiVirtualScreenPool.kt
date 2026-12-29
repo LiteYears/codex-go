@@ -121,6 +121,7 @@ internal data class SharedScreen(
     val clickHints: String,
     // Local only, never an attachment or action handle. Cleared with the grant.
     val passiveArgb: IntArray? = null,
+    val rotation: Int = -1,
 )
 
 /** A passive change report. Deliberately cannot be used as an input observation. */
@@ -280,6 +281,7 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
                 pause.manual = value
             }
         var controlEpoch = 0L
+        var computerEpoch = -1L
         var launchingPackage = ""
         var pendingQuestions = 0
         var displayBinding: SlotDisplayBinding<SolVirtualDisplay>? = null
@@ -471,14 +473,22 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
         }
         if (!vd.aliveCached) return false
         val safeCount = minOf(count.coerceIn(0, 5), pointerIds.size, normXs.size, normYs.size, states.size)
-        val target = if (!(expected?.humanTakeover ?: slot.humanTakeover) && safeCount > 0) {
+        val humanDown = (0 until safeCount).any { states[it] == 0 }
+        val revokingComputer = synchronized(lock) {
+            if (slots[slotId] !== slot || slot.vd !== vd) return false
+            slot.humanTakeover && slot.computerEpoch == slot.controlEpoch
+        }
+        if (revokingComputer && !humanDown) return false
+        val target = if ((!(expected?.humanTakeover ?: slot.humanTakeover) || revokingComputer) && safeCount > 0) {
             val accepted = setHumanTakeover(slotId, true, expected).first
-            if (!accepted && expected != null) return false
+            if (!accepted) return false
             // Only the handoff initiated by this DOWN may advance the accepted task generation.
             expected?.copy(humanTakeover = true, status = "human_takeover", controlEpoch = expected.controlEpoch + 1)
         } else expected
-        fun stillCurrent(): Boolean = target == null || synchronized(lock) {
-            slots[slotId] === slot && slot.acceptsPipTouch(target, vd)
+        val epoch = synchronized(lock) { slot.controlEpoch }
+        fun stillCurrent(): Boolean = synchronized(lock) {
+            slots[slotId] === slot && slot.vd === vd && slot.controlEpoch == epoch &&
+                slot.humanTakeover && slot.computerEpoch != epoch && (target == null || slot.acceptsPipTouch(target, vd))
         }
         val idsCopy = pointerIds.copyOf(safeCount)
         val normXsCopy = FloatArray(safeCount) { i -> normXs[i].takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0.5f }
@@ -487,7 +497,7 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
         if (!stillCurrent()) return false
         val observed = vd.viewportFlow.value
         val movesOnly = safeCount > 0 && stCopy.all { it == 1 }
-        return slotLiveFrames.offer(vd, idsCopy, observed?.rotation ?: -1, movesOnly, target?.controlEpoch ?: -1L) {
+        return slotLiveFrames.offer(vd, idsCopy, observed?.rotation ?: -1, movesOnly, epoch) {
             if (!stillCurrent()) return@offer
             if (observed != vd.viewportFlow.value || !vd.aliveCached || vd.isSecureProtected) {
                 vd.releaseTouchFrame()
@@ -2360,7 +2370,10 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
     }
 
     /** Human Takeover toggle on a specific Virtual Screen slot (other slots keep running!). */
-    fun setHumanTakeover(slotId: String, takeover: Boolean, expected: SlotView? = null): Pair<Boolean, String> {
+    fun setHumanTakeover(slotId: String, takeover: Boolean, expected: SlotView? = null): Pair<Boolean, String> =
+        changeTakeover(slotId, takeover, expected, computer = false)
+
+    private fun changeTakeover(slotId: String, takeover: Boolean, expected: SlotView?, computer: Boolean): Pair<Boolean, String> {
         val (vdToWake, title) = synchronized(lock) {
             val slot = slots[slotId] ?: return false to "未找到虚拟屏 $slotId"
             val before = if (expected != null || (!takeover && slot.humanTakeover)) slot.toView() else null
@@ -2371,6 +2384,13 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
                 (before.isSecureProtected || before.waitingForConfirmation || !app.bgHelper.connected.value))
                 return false to "当前不能交回，请核对连接、受保护画面或待确认操作。"
             if (takeover && slot.vd == null) return false to "请先连接虚拟屏助手 · Connect virtual screen helper"
+            if (takeover && !slot.humanTakeover) {
+                val display = checkNotNull(slot.vd)
+                val queued = display.servoInput.handoff { release ->
+                    slotLiveFrames.offer(display, IntArray(0), -1, false, send = release)
+                }
+                if (!queued) return false to "触控队列不可用，未切换控制权"
+            }
             var wake = takeover
             if (takeover) {
                 slot.takeoverGeneration.incrementAndGet()
@@ -2381,7 +2401,10 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
                     slot.lastExecutionStatus = slot.status
                 }
             }
-            if (slot.humanTakeover != takeover) slot.controlEpoch++
+            // Manual and Computer Use both pause the normal worker, but cannot share an input lease.
+            if (slot.humanTakeover != takeover || (takeover && !computer && slot.computerEpoch == slot.controlEpoch))
+                slot.controlEpoch++
+            slot.computerEpoch = if (computer) slot.controlEpoch else -1L
             slot.humanTakeover = takeover
             if (takeover) {
                 slot.status = "human_takeover"
@@ -2663,7 +2686,7 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
     internal fun acquireComputerUse(expected: SlotView): SlotView? {
         if (expected.backendMode != "shell_vd" || expected.displayId <= 0 ||
             expected.isSecureProtected || !expected.contentReady || !expected.idleForNewTask()) return null
-        val (ok, _) = setHumanTakeover(expected.id, true, expected)
+        val (ok, _) = changeTakeover(expected.id, true, expected, computer = true)
         if (!ok) return null
         val leased = snapshotStates().singleOrNull { it.id == expected.id } ?: return null
         // Never release a later handoff if the human took back control during acquisition.
@@ -2694,6 +2717,7 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
     /** Release only the exact display generation and handoff acquired by Codex. */
     internal fun releaseComputerUse(expected: SlotView): Boolean {
         if (!expected.humanTakeover || expected.taskActive || expected.isSecureProtected) return false
+        if (synchronized(lock) { slots[expected.id]?.computerEpoch != expected.controlEpoch }) return false
         return setHumanTakeover(expected.id, false, expected).first
     }
 
@@ -2831,6 +2855,7 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
             val signature: Long, val epoch: Long, val uptimeMs: Long, val argb: IntArray? = null)
         val logicalWidth = vd.width
         val logicalHeight = vd.height
+        val sampledRotation = vd.viewportFlow.value?.rotation ?: return null
         val inputWidth = vd.inputWidth
         val inputHeight = vd.inputHeight
         if (logicalWidth <= 1 || logicalHeight <= 1 || inputWidth != expected.inputWidth ||
@@ -2982,11 +3007,12 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
             val handle = accessibility.peekGroundedHandle(vd.displayId, element.id) ?: return@mapNotNull null
             (element.id to handle).takeIf { handle.element === element }
         }.toMap()
+        if (vd.viewportFlow.value?.rotation != sampledRotation) return null
         return SharedScreen(
             out.toString(), payload.jpeg, payload.width, payload.height, capturedEpoch,
             logicalWidth, logicalHeight, inputWidth, inputHeight, nodeHandles, frameMs, payload.signature,
             if (includeImage && !passive) ComputerUseObservation.clickHints(ui.elements, payload.width, payload.height) else "",
-            payload.argb,
+            payload.argb, sampledRotation,
         )
     }
 
@@ -3030,7 +3056,8 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
                 }) return false
             slot to (slot.vd?.takeIf { it.aliveCached && !it.isSecureProtected } ?: return false)
         }
-        if (vd.topPackage().trim() != expected.appPkg ||
+        if (observed.rotation !in 0..3 || vd.viewportFlow.value?.rotation != observed.rotation ||
+            vd.topPackage().trim() != expected.appPkg ||
             SolOsAccessibilityService.recentPasswordRectsNorm(vd.displayId).isNotEmpty() ||
             !sameSharedPixels(vd, observed.frameEpoch, observed.visualSignature)) return false
         return synchronized(lock) {
@@ -3117,8 +3144,12 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
         currentSession: () -> Boolean = { true },
         expectedFrame: SharedScreen? = null,
         dragPath: List<Pair<Int, Int>> = emptyList(),
+        tracks: List<ai.sol.next.core.graph.MultiTouchTrack> = emptyList(),
     ): Boolean {
-        if (action !in setOf("tap", "swipe", "drag", "type", "key", "launch")) return false
+        if (action !in setOf("tap", "swipe", "drag", "gesture", "type", "key", "launch")) return false
+        if (action == "gesture" && (expectedFrame == null || tracks.size !in 1..5 ||
+                tracks.any { it.startMs < 0L || it.endMs <= it.startMs || it.endMs > 1_200L } ||
+                tracks.minOf { it.startMs } != 0L || tracks.maxOf { it.endMs } != durationMs)) return false
         if (action == "drag" && (expectedFrame == null || dragPath.size !in 2..64 ||
                 dragPath.all { it == dragPath.first() })) return false
         if (action in setOf("tap", "swipe") && listOf(x, y, x2, y2).any { !it.isFinite() || it !in 0f..1f }) return false
@@ -3160,6 +3191,21 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
                 helper.runShellCommand(SolBgShellService.INTERNAL_DISPLAY_SECURE_CMD_PREFIX + vd.displayId) == "OK:0" &&
                 sharedScreenObservationUsable(expected, observed) && current()
         }
+        // Recheck after calibration. A failed Binder reply may follow a successful
+        // press, so never retry through a second input path.
+        fun canPress() = current() && vd.belongsTo(app.bgHelper.currentShell()) &&
+            expectedFrame != null && sharedScreenObservationUsable(expected, expectedFrame)
+        fun stillOwned() = current() && vd.belongsTo(app.bgHelper.currentShell()) &&
+            expectedFrame != null && vd.viewportFlow.value?.rotation == expectedFrame.rotation &&
+            vd.cachedTopPackage().trim() == expected.appPkg &&
+            SolOsAccessibilityService.recentPasswordRectsNorm(vd.displayId).isEmpty()
+        fun tapOnce(): Boolean {
+            if (!vd.supportsCliInput(app.bgHelper.currentShell(), CliSingleInput.TAP_ONCE)) return false
+            val px = CliSingleInput.pixel(x, expected.inputWidth) ?: return false
+            val py = CliSingleInput.pixel(y, expected.inputHeight) ?: return false
+            return vd.cliTapOnce(px, py, false, expected.inputWidth, expected.inputHeight, ::canPress) ==
+                CliSingleInput.ACCEPTED
+        }
         val ok = awaitSlotInput(
             enqueue = { run, dropped -> slot.inputChannel.trySend(SlotIoItem(run, dropped)).isSuccess },
             deliver = {
@@ -3167,9 +3213,12 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
                     vd.inputHeight != expected.inputHeight ||
                     (action != "launch" && vd.topPackage().trim() != expected.appPkg) ||
                     (expectedFrame != null && !safeForInput(expectedFrame))) false else when (action) {
-                    "drag" -> vd.injectPathDragNorm(dragPath, durationMs.coerceIn(100L, 1_200L))
-                    "tap" -> vd.injectTapFraction(x, y)
-                    "swipe" -> vd.injectSwipeFraction(x, y, x2, y2, durationMs.coerceIn(100L, 1_200L))
+                    "drag" -> vd.injectPathDragNorm(dragPath, durationMs.coerceIn(100L, 1_200L),
+                        canStart = ::canPress, stillOwned = ::stillOwned)
+                    "gesture" -> vd.injectTimedMultiTouchNorm(tracks, ::canPress, ::stillOwned)
+                    "tap" -> tapOnce()
+                    "swipe" -> vd.injectSwipeFraction(x, y, x2, y2, durationMs.coerceIn(100L, 1_200L),
+                        canStart = ::canPress, stillOwned = ::stillOwned)
                     "type" -> vd.injectText(text)
                     "key" -> vd.injectKey(keyCode)
                     "launch" -> vd.startApp(packageName)
@@ -3178,6 +3227,8 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
             },
         )
         if (!ok || !current()) return false
+        SolOsAccessibilityService.instance?.invalidateHierarchyHashCache(vd.displayId)
+        vd.requestImmediateFrame()
         if (action == "launch") {
             synchronized(lock) {
                 if (current()) {

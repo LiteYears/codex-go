@@ -255,6 +255,7 @@ class SolWirelessAdb(
 
     private val _state = MutableStateFlow(initialState())
     val state: StateFlow<WirelessUiState> = _state.asStateFlow()
+    internal val adminReview = WirelessAdminReview()
 
     fun isDeveloperOptionsEnabled(): Boolean = runCatching {
         Settings.Global.getInt(app.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
@@ -1343,6 +1344,7 @@ class SolWirelessAdb(
             val ticket = synchronized(this@SolWirelessAdb) {
                 if (!current()) return@withContext false
                 prefs.edit().putBoolean(KEY_PAIRED, true).remove(KEY_LAST_PORT).apply()
+                adminReview.paired(SystemClock.elapsedRealtime())
                 endWatch(connecting = true)
                 val hint = pairingText(Message.CONNECTING)
                 _state.update { it.copy(paired = true, busy = true, isError = false, statusMessage = hint) }
@@ -1472,6 +1474,7 @@ class SolWirelessAdb(
 
     /** Called under the owner lock only after rechecking the attempt. Never delete a locked key. */
     private fun clearPairingRecord() {
+        adminReview.clear()
         prefs.edit().remove(KEY_PAIRED).remove(KEY_LAST_PORT).apply()
         val outcome = repairMessage()
         val hint = pairingText(outcome)
@@ -1482,6 +1485,7 @@ class SolWirelessAdb(
     @Synchronized
     private fun markReady(generation: Long): Boolean {
         if (generation != watchGeneration.get() || !hub.connected.value) return false
+        if (_state.value.paired) adminReview.connected(SystemClock.elapsedRealtime())
         val autoReturn = shouldAutoReturnToApp
         shouldAutoReturnToApp = false
         if (_state.value.autoWatching) endWatch(connecting = false)

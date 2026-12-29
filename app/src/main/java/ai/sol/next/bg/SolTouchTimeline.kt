@@ -201,10 +201,25 @@ internal object SolTouchTimeline {
                     if (!owns()) return false
                     remaining = deadline - now()
                 }
-                val actual = now()
-                if (time !in anchors && (actual - sentAt < step ||
-                    actual >= origin + offset(cadence.nextAfter(time)))) continue
-                sentAt = actual
+                if (time !in anchors) {
+                    // Ownership may involve a display query. Read the clock after it,
+                    // so a slow check cannot send an obsolete pre-check position.
+                    if (!owns()) return false
+                    val actual = now()
+                    val nextFrame = cadence.nextAfter(time)
+                    val nextAnchor = anchors.higher(time) ?: continue
+                    // Another finger's DOWN, corner or UP can come before the next
+                    // frame. That event already carries every held finger's position.
+                    if (actual - sentAt < step || actual >= origin + offset(nextFrame) ||
+                        origin + nextAnchor * NS - actual < step) continue
+                    // Catch up within this frame without shifting future deadlines or
+                    // replaying missed frames. Exclude the intentional vsync bias.
+                    last = minOf(time + (actual - deadline) / NS, nextFrame - 1L, nextAnchor - 1L)
+                    sentAt = actual
+                    if (active.isNotEmpty() && !emit(Kind.MOVE, -1, last)) return false
+                    continue
+                }
+                sentAt = now()
                 last = time
                 var transitioned = false
                 for (idx in active.indices.reversed()) {
@@ -221,6 +236,7 @@ internal object SolTouchTimeline {
                     val late = now() - (origin + time * NS)
                     if (late > 0) origin += late
                     active += id
+                    sentAt = now()
                     if (!emit(Kind.DOWN, active.lastIndex, time)) return false
                     transitioned = true
                 }

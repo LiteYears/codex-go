@@ -1,62 +1,62 @@
 {
   "packageName": "ai.sol.next",
-  "tag": "v0.3.9-build.1111",
+  "tag": "v0.3.9-build.1112",
   "versionName": "0.3.9",
-  "versionCode": 1111,
-  "version_code": 1111,
-  "publishedAt": "2026-12-28T21:48:25Z",
-  "releasePageUrl": "https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.9-build.1111",
-  "notes": "【新增】虚拟屏小窗支持原分辨率实时预览。\n【优化】根据设备刷新率调整画面和触控节奏，连续滑动更流畅。\n【修复】改善部分设备上小窗画面滞后、拖动不跟手的问题。\n\n[Added] A live preview that keeps the virtual screen’s original resolution.\n[Improved] Video and touch timing adapt to the display refresh rate for smoother swipes.\n[Fixed] Reduced preview lag and delayed dragging on some devices.",
+  "versionCode": 1112,
+  "version_code": 1112,
+  "publishedAt": "2026-12-29T04:00:46Z",
+  "releasePageUrl": "https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.9-build.1112",
+  "notes": "【新增】训练场景支持持续跟踪移动目标，权限配置从系统设置返回后自动继续。\n【优化】改善多人交错时的目标跟踪和连续触控体验。\n【修复】修复部分对话中断、任务意外停止及操作取消后仍有触控的问题。\n\n[Added] Continuous tracking of moving targets in training scenes. Permission setup resumes after returning from Android settings.\n[Improved] Steadier tracking and touch controls when multiple targets cross paths.\n[Fixed] Addressed some interrupted chats, tasks stopping early, and touches continuing after cancellation.",
   "mirrors": [],
-  "tag_name": "v0.3.9-build.1111",
-  "name": "codex go 0.3.9 · Build 1111",
-  "html_url": "https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.9-build.1111",
-  "published_at": "2026-12-28T21:48:25Z",
+  "tag_name": "v0.3.9-build.1112",
+  "name": "codex go 0.3.9 · Build 1112",
+  "html_url": "https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.9-build.1112",
+  "published_at": "2026-12-29T04:00:46Z",
   "draft": false,
   "prerelease": false,
   "assets": [
     {
-      "name": "Sol-Next-v0.3.9-build.1111-arm64.apk",
-      "size": 586410187,
-      "digest": "sha256:3ac1e856a219b3f424b94c44fc75b1aacaa093657bd3a7470a9e1dda0b6597c1",
-      "sha256": "3ac1e856a219b3f424b94c44fc75b1aacaa093657bd3a7470a9e1dda0b6597c1",
-      "browser_download_url": "https://dl.solnext.app/v0.3.9/Sol-Next-v0.3.9-build.1111-arm64.apk",
+      "name": "Sol-Next-v0.3.9-build.1112-arm64.apk",
+      "size": 586549451,
+      "digest": "sha256:56929113ce409f947eaba541aa0c7a1ee3d6a0b44a5e1ef0e69b2f47c9cb7499",
+      "sha256": "56929113ce409f947eaba541aa0c7a1ee3d6a0b44a5e1ef0e69b2f47c9cb7499",
+      "browser_download_url": "https://dl.solnext.app/v0.3.9/Sol-Next-v0.3.9-build.1112-arm64.apk",
       "content_type": "application/vnd.android.package-archive",
       "state": "uploaded"
     }
   ],
-  "arm64Url": "https://dl.solnext.app/v0.3.9/Sol-Next-v0.3.9-build.1111-arm64.apk",
-  "arm64SizeBytes": 586410187,
-  "arm64Sha256": "3ac1e856a219b3f424b94c44fc75b1aacaa093657bd3a7470a9e1dda0b6597c1",
-  "body": "## codex go 0.3.9 · Build 1111\n\n【新增】虚拟屏小窗支持原分辨率实时预览。\n\n【优化】根据设备刷新率调整画面和触控节奏，连续滑动更流畅。\n\n【修复】改善部分设备上小窗画面滞后、拖动不跟手的问题。\n\n[Added] A live preview that keeps the virtual screen’s original resolution.\n\n[Improved] Video and touch timing adapt to the display refresh rate for smoother swipes.\n\n[Fixed] Reduced preview lag and delayed dragging on some devices.\n\nThis project is independently developed and unaffiliated with OpenAI.\n\nAndroid ARM64 · `ai.sol.next` · `versionCode=1111` · Android 10+\n\n- [Sol-Next-v0.3.9-build.1111-arm64.apk](https://dl.solnext.app/v0.3.9/Sol-Next-v0.3.9-build.1111-arm64.apk) · 586,410,187 bytes (559.2 MiB)\n- SHA-256 `3ac1e856a219b3f424b94c44fc75b1aacaa093657bd3a7470a9e1dda0b6597c1`\n",
-  "arm64GithubUrl": "https://github.com/chongyangzhang92-hub/codex-go/releases/download/v0.3.9-build.1111/Sol-Next-v0.3.9-build.1111-arm64.apk",
+  "arm64Url": "https://dl.solnext.app/v0.3.9/Sol-Next-v0.3.9-build.1112-arm64.apk",
+  "arm64SizeBytes": 586549451,
+  "arm64Sha256": "56929113ce409f947eaba541aa0c7a1ee3d6a0b44a5e1ef0e69b2f47c9cb7499",
+  "body": "## codex go 0.3.9 · Build 1112\n\n【新增】训练场景支持持续跟踪移动目标，权限配置从系统设置返回后自动继续。\n\n【优化】改善多人交错时的目标跟踪和连续触控体验。\n\n【修复】修复部分对话中断、任务意外停止及操作取消后仍有触控的问题。\n\n[Added] Continuous tracking of moving targets in training scenes. Permission setup resumes after returning from Android settings.\n\n[Improved] Steadier tracking and touch controls when multiple targets cross paths.\n\n[Fixed] Addressed some interrupted chats, tasks stopping early, and touches continuing after cancellation.\n\nThis project is independently developed and unaffiliated with OpenAI.\n\nAndroid ARM64 · `ai.sol.next` · `versionCode=1112` · Android 10+\n\n- [Sol-Next-v0.3.9-build.1112-arm64.apk](https://dl.solnext.app/v0.3.9/Sol-Next-v0.3.9-build.1112-arm64.apk) · 586,549,451 bytes (559.4 MiB)\n- SHA-256 `56929113ce409f947eaba541aa0c7a1ee3d6a0b44a5e1ef0e69b2f47c9cb7499`\n",
+  "arm64GithubUrl": "https://github.com/chongyangzhang92-hub/codex-go/releases/download/v0.3.9-build.1112/Sol-Next-v0.3.9-build.1112-arm64.apk",
   "patchV1": {
     "index": {
-      "name": "arm64-1111.sidx",
-      "size": 1663828,
-      "sha256": "912066910f7252f9514b6ebd43c9f1a315373f11975426f03477e7b7d3499e33"
+      "name": "arm64-1112.sidx",
+      "size": 1665108,
+      "sha256": "7d7b88799b3bd11491f9868b711e730088cf95cc3610b4c416870c4cabd9ce77"
     },
     "from": [
       {
+        "versionCode": 1111,
+        "baseSha256": "3ac1e856a219b3f424b94c44fc75b1aacaa093657bd3a7470a9e1dda0b6597c1",
+        "name": "arm64-1111-1112.snd.gz",
+        "size": 39886840,
+        "sha256": "940e409b4abf229a22f331b03433ed3517a4bc8701145a6f7925f4c282ddefba"
+      },
+      {
         "versionCode": 1110,
         "baseSha256": "b46e1397b2e7b3dc6f02853b37a5741abc229f7f96ff1f4bda278b3c1a7d2cad",
-        "name": "arm64-1110-1111.snd.gz",
-        "size": 39770209,
-        "sha256": "02a7f2870ceed9aea133f6c88278471e86fa1306445b9c02c5b4684edecde5a6"
+        "name": "arm64-1110-1112.snd.gz",
+        "size": 40038900,
+        "sha256": "2a1c9a09db593064f579fcaf37dbebec66db51a85aaf2853ec00960a05a5eeae"
       },
       {
         "versionCode": 1109,
         "baseSha256": "fc4fb5512d9084333694ab461341a558eb68c7c8ec8d8029b4d40c902473d59d",
-        "name": "arm64-1109-1111.snd.gz",
-        "size": 216924055,
-        "sha256": "cebb1d84fc12a94a325f72fb4a2c463eb4dc8afe63e720ded792f1e2a7c93db8"
-      },
-      {
-        "versionCode": 1108,
-        "baseSha256": "273ce948e2174384dbb79857e3bbb326c5e399baace66108e624ad8ce1de2523",
-        "name": "arm64-1108-1111.snd.gz",
-        "size": 217037394,
-        "sha256": "61d83277bca96a155937d7644da42692e11d27a1ff9caefe7be98341d62da832"
+        "name": "arm64-1109-1112.snd.gz",
+        "size": 217005916,
+        "sha256": "6a46bcfd5530676634e1e6035f2ee3365a10289cea7929c0d1456d6f2b134f31"
       }
     ]
   },

@@ -5,6 +5,61 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SolTouchCadenceTest {
+    @Test fun twoFingerMotionUsesTheDisplayClockAndHoldAddsNoMoves() {
+        val paths = listOf(10f, 20f).map { y ->
+            SolTouchTimeline.Path(listOf(
+                SolTouchTimeline.Point(0f, y, 0), SolTouchTimeline.Point(500f, y, 500),
+                SolTouchTimeline.Point(500f, y, 800)))
+        }
+        for (hz in listOf(60, 90, 120, 144)) {
+            var clock = 0L
+            val frames = mutableListOf<SolTouchTimeline.Event>()
+            assertTrue(SolTouchTimeline.play(SolTouchTimeline.Plan(0, paths),
+                { clock }, { clock += it }, { true }, hz) { frames.add(it) })
+            val moves = frames.filter { it.kind == SolTouchTimeline.Kind.MOVE }
+            assertEquals(hz / 2, moves.size)
+            assertEquals(500L, moves.last().at)
+            assertEquals(800L, clock)
+            assertTrue(moves.all { it.fingers.map { f -> f.id } == listOf(0, 1) })
+            assertEquals(2, frames.count { it.kind == SolTouchTimeline.Kind.UP })
+        }
+    }
+
+    @Test fun lateWakeUsesFreshCoordinatesAndReturnsToTheSameGrid() {
+        val plan = SolTouchTimeline.stroke(intArrayOf(0, 100), intArrayOf(0, 0),
+            longArrayOf(0, 100))!!
+        var clock = 0L
+        val moves = mutableListOf<SolTouchTimeline.Event>()
+        assertTrue(SolTouchTimeline.play(plan, { clock }, { delay ->
+            clock += delay
+            if (clock == 17L) clock += 5L
+        }, { true }, 60) {
+            if (it.kind == SolTouchTimeline.Kind.MOVE) moves.add(it)
+            true
+        })
+        assertEquals(listOf(22L, 33L, 50L, 67L, 83L), moves.map { it.at })
+        assertEquals(22f, moves.first().fingers.single().point.x, 0.0001f)
+        assertEquals(100L, clock)
+    }
+
+    @Test fun aSecondFingerBoundarySupersedesStaleSharedInterpolation() {
+        val first = SolTouchTimeline.Path(listOf(SolTouchTimeline.Point(0f, 1f, 0),
+            SolTouchTimeline.Point(100f, 1f, 100)))
+        val second = SolTouchTimeline.Path(listOf(SolTouchTimeline.Point(4f, 2f, 26),
+            SolTouchTimeline.Point(4f, 2f, 80)))
+        var clock = 0L
+        val frames = mutableListOf<SolTouchTimeline.Event>()
+        assertTrue(SolTouchTimeline.play(SolTouchTimeline.Plan(0, listOf(first, second)),
+            { clock }, { delay ->
+                clock += delay
+                if (clock == 17L) clock += 9L
+            }, { true }, 60) { frames.add(it) })
+        assertEquals(SolTouchTimeline.Kind.DOWN, frames[1].kind)
+        assertEquals(26L, frames[1].at)
+        assertEquals(26f, frames[1].fingers.first().point.x, 0.0001f)
+        assertEquals(100L, clock)
+    }
+
     @Test fun vsyncChangesOnlyInterpolationAndNeverDelaysRelease() {
         val ns = 1_000_000L
         val start = 5_000L * ns

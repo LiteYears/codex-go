@@ -332,7 +332,7 @@ class SkydiveVirtualCore(
             return ToolResult(false, "虚拟屏 #${vd.displayId} 当前显示受安全保护窗口（如验证码/支付页），请提醒用户在主屏自行处理。")
         }
         val feed = app.vscreenPool.chatFeed(slotId, vd) ?: return expiredScreen()
-        val operation = op == "do_steps" || op == "collect" || op == "open_app" || op == "open_url" ||
+        val operation = op == "moba_training" || op == "do_steps" || op == "collect" || op == "open_app" || op == "open_url" ||
             op in SkydiveScreenGuard.guardedOps
         val ticket = feed.open(feedOwner, SystemClock.uptimeMillis(), vd.frameEpoch, operation)
         try {
@@ -502,6 +502,43 @@ class SkydiveVirtualCore(
         val expectSpec = NocaStepExpectation.parse(args["expect"] as? JsonObject)
         fun canAct() = app.vscreenPool.ownsSkydiveDisplay(slotId, vd) && feed.valid(ticket, SystemClock.uptimeMillis())
         if (!canAct()) return ToolResult(false, "STALE_SCREEN: display unavailable")
+        if (op == "moba_training") {
+            // A standalone, bounded local feedback loop. It never launches an app, taps
+            // menus, queues a match, replays a stale coordinate, or falls back to display 0.
+            val pkg = args.str("expected_pkg")
+            val duration = if ("duration_ms" in args) args.intOrNull("duration_ms") ?: -1 else 5_000
+            val observed = lastObsByDisplay[displayId]
+            val window = quickWindowSig(displayId)
+            val width = vd.inputWidth
+            val height = vd.inputHeight
+            val game = pkg.isNotBlank() && (pkg == "com.tencent.tmgp.sgame" ||
+                SolGameRuntimeClassifier.isStaticGamePackage(app, pkg))
+            val state = args.str("expected_state").ifEmpty { args.str("state_id") }
+            fun activeGame() = canAct() && vd.inputWidth == width && vd.inputHeight == height &&
+                vd.displayState.value == SolVirtualDisplay.DisplayContentState.ACTIVE &&
+                SolOsAccessibilityService.recentPasswordRectsNorm(displayId).isEmpty()
+            if (observed == null || !activeGame() || !TrainingSessionGuard.admits(
+                    observed, state, pkg, displayId, vd.topPackage().trim(), window, width, height,
+                    SystemClock.uptimeMillis(), game, duration,
+                ) || !lastObsByDisplay.remove(displayId, observed)
+            ) return ToolResult(false, "Training requires a fresh read_screen on the same visible landscape game window. No input sent.")
+            screenGuard.invalidate(displayId)
+            val token = "training_${displayId}_${SystemClock.uptimeMillis()}"
+            app.dualDriver.acquireGameZeroAnimVeto(token)
+            val training = try {
+                SolVisualServoEngine.runTraining(vd, SolVisualServoEngine.Config(
+                    app = pkg, durationMs = duration.toLong(),
+                    isSessionActive = ::activeGame, isTargetWindow = { quickWindowSig(displayId) == window },
+                ))
+            } finally {
+                withContext(kotlinx.coroutines.NonCancellable) { app.dualDriver.releaseGameZeroAnimVeto(token) }
+            }
+            if (!activeGame() || vd.topPackage().trim() != pkg || quickWindowSig(displayId) != window)
+                return ToolResult(false, "Game window changed or control ended. Training stopped.")
+            val reply = buildActionReply(vd, training.report, changed = false, attachPostScreen = true,
+                forceVisualOnNoChange = true, allowImage = allowImage)
+            return if (training.completed) reply else reply.copy(ok = false)
+        }
         if (op in SkydiveScreenGuard.guardedOps) {
             // This runs for each individual operation, including intermediate do_steps.
             // Never execute the requested action against a screen first discovered by recovery.
@@ -3294,9 +3331,9 @@ class SkydiveVirtualCore(
                 put("enum", JsonArray(listOf(
                     "list_apps", "open_app", "open_url", "read_screen", "zoom", "tap", "double_tap", "long_press",
                     "type_text", "scroll", "swipe", "path_drag", "pinch", "press", "wait_for",
-                    "find", "collect", "screenshot", "annotate_screen", "do_steps",
+                    "find", "collect", "screenshot", "annotate_screen", "do_steps", "moba_training",
                 ).map(::JsonPrimitive)))
-                put("description", JsonPrimitive("Skydive + NOCA virtual-screen action"))
+                put("description", JsonPrimitive("Virtual-screen action. For user-requested offline MOBA practice on a visible training field, use moba_training after read_screen with expected_pkg and expected_state. Set duration_ms to the requested practice time (2500..${TrainingSessionGuard.MAX_DURATION_MS}, default 5000). For longer practice verify the result and read fresh state before each segment. Never use to enter matchmaking."))
             })
             put("query", kotlinx.serialization.json.buildJsonObject {
                 put("type", JsonPrimitive("string"))

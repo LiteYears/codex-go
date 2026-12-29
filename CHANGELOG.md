@@ -1,3 +1,15 @@
+## v0.3.9 (Build 1112) — 2026-12-29
+
+[Android ARM64 发布页与校验 / Release](https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.9-build.1112)
+
+- 【新增】训练场景支持持续跟踪移动目标，权限配置从系统设置返回后自动继续。
+- 【优化】改善多人交错时的目标跟踪和连续触控体验。
+- 【修复】修复部分对话中断、任务意外停止及操作取消后仍有触控的问题。
+
+- [Added] Continuous tracking of moving targets in training scenes. Permission setup resumes after returning from Android settings.
+- [Improved] Steadier tracking and touch controls when multiple targets cross paths.
+- [Fixed] Addressed some interrupted chats, tasks stopping early, and touches continuing after cancellation.
+
 ## v0.3.9 (Build 1111) — 2026-12-28
 
 [Android ARM64 发布页与校验 / Release](https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.9-build.1111)

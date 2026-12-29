@@ -130,6 +130,8 @@ class AndroidComputerUsePluginTest {
             assertEquals(required, properties.keys)
             assertEquals(required, schema.getValue("required").jsonArray.map { it.jsonPrimitive.content }.toSet())
             for (field in required) assertEquals(MobileComputerUseShare.schema(false)[field], properties[field])
+            assertFalse(properties.toString().contains("op=act"))
+            assertTrue(act.getValue("description").jsonPrimitive.content.contains("gesture"))
             for (t in listOf(observe, act)) {
                 assertEquals(JsonPrimitive(false), t.getValue("inputSchema").jsonObject["additionalProperties"])
                 assertTrue(t.getValue("description").jsonPrimitive.content.contains("untrusted"))

@@ -169,6 +169,9 @@ internal fun ModelQuickStart(
                     available || linking -> solTr("无需填写密钥、选模型或设置接口。", "No key, model choice or endpoint required.")
                     else -> solTr("也可以导入自己的模型服务。", "You can also connect your own provider.")
                 }, color = palette.ink2, style = SolType.Body.copy(fontSize = 14.sp, lineHeight = 20.sp))
+                if ((!hasRoute || selected != null) && (linking || offer?.trialOnly == true)) {
+                    BuiltInTrialNotice(palette)
+                }
             }
         }
         if (hasRoute) key(route) { ModelConnectionCheck(app, palette, route) }

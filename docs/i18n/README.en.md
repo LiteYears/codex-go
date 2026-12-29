@@ -44,17 +44,17 @@ These recordings show earlier builds. Start with the [28-second Taobao price com
 
 <a name="release"></a>
 
-## Download · v0.3.9 · ARM64 Build 1111
+## Download · v0.3.9 · ARM64 Build 1112
 
 For virtual screens, use Android 10–17. Install over your existing official app to keep your data.
 
-- [Added] A live preview that keeps the virtual screen’s original resolution.
-- [Improved] Video and touch timing adapt to the display refresh rate for smoother swipes.
-- [Fixed] Reduced preview lag and delayed dragging on some devices.
+- [Added] Continuous tracking of moving targets in training scenes. Permission setup resumes after returning from Android settings.
+- [Improved] Steadier tracking and touch controls when multiple targets cross paths.
+- [Fixed] Addressed some interrupted chats, tasks stopping early, and touches continuing after cancellation.
 
-[Release notes](https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.9-build.1111)
+[Release notes](https://github.com/chongyangzhang92-hub/codex-go/releases/tag/v0.3.9-build.1112)
 
-- **Android ARM64** · [Fast download](https://dl.solnext.app/fast/) · [Direct APK](https://dl.solnext.app/v0.3.9/Sol-Next-v0.3.9-build.1111-arm64.apk) · [GitHub APK](https://github.com/chongyangzhang92-hub/codex-go/releases/download/v0.3.9-build.1111/Sol-Next-v0.3.9-build.1111-arm64.apk) · [SHA-256](../../SHA256SUMS.txt)
+- **Android ARM64** · [Fast download](https://dl.solnext.app/fast/) · [Direct APK](https://dl.solnext.app/v0.3.9/Sol-Next-v0.3.9-build.1112-arm64.apk) · [GitHub APK](https://github.com/chongyangzhang92-hub/codex-go/releases/download/v0.3.9-build.1112/Sol-Next-v0.3.9-build.1112-arm64.apk) · [SHA-256](../../SHA256SUMS.txt)
 - [Legacy universal APK](https://dl.solnext.app/v0.3.8-build.1059/Sol-Next-v0.3.8-build.1059-universal.apk) for ARM64 and x86_64, Build 1059, manual updates only.
 - [iOS and HarmonyOS installation](../../README.md#platforms) · [All download options](../../README.md#release)
 

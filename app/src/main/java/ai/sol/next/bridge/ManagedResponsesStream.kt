@@ -2,6 +2,8 @@
 package ai.sol.next.bridge
 
 import ai.sol.next.core.json.SseJsonDeltaFastPath
+import ai.sol.next.auth.ManagedFailureSignal
+import ai.sol.next.auth.ManagedFailureStage
 import ai.sol.next.auth.SolModelServiceProtocol as Service
 import java.io.IOException
 import java.io.OutputStream
@@ -39,7 +41,10 @@ internal object ManagedResponsesStream {
     private val byokCallIdPattern = Regex("[A-Za-z0-9_.:/+@-]{1,192}")
 
     /** Distinguishes upstream SSE schema/format failures from real TCP disconnects while remaining an IOException. */
-    internal class StreamFormatException(message: String) : IOException(message)
+    internal class StreamFormatException(
+        message: String,
+        override val managedStage: ManagedFailureStage = ManagedFailureStage.RESPONSE,
+    ) : IOException(message), ManagedFailureSignal
     private val header = (
         "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\n" +
             "Cache-Control: no-cache\r\nConnection: close\r\n\r\n"
@@ -190,12 +195,13 @@ internal object ManagedResponsesStream {
         } catch (io: IOException) {
             // Preserve genuine transport IO failures separately from protocol/schema errors, without leaking raw causes.
             if (!stream.committed) {
+                if (io is StreamFormatException) throw stream.safeFailure()
                 throw sanitized(io)
             }
             stream.fail(io)
         } catch (_: Exception) {
             // Never reflect JSON parser exceptions, input snippets or upstream error messages.
-            if (!stream.committed) throw StreamFormatException(FAILURE)
+            if (!stream.committed) throw stream.safeFailure()
             stream.fail()
         }
     }
@@ -303,6 +309,34 @@ internal object ManagedResponsesStream {
         private var finish: String? = null
         private var failureCode = "stream_interrupted"
         private var failureMessage = FAILURE
+        fun safeFailure(): StreamFormatException {
+            val stage = if (managed) ManagedFailureStage.entries.firstOrNull { it.streamCode == failureCode } else null
+            return StreamFormatException(failureMessage, stage ?: ManagedFailureStage.RESPONSE)
+        }
+
+        private fun missingEnd() {
+            if (!managed) return
+            failureCode = "completion_truncated"
+            failureMessage = if (calls.isEmpty()) {
+                "模型回复在结束标记前中断。请核对已收到的内容后继续，未自动重发。"
+            } else {
+                "工具调用在结束标记前中断，本批工具未交给 CLI 执行。请核对之前的任务进度后继续。"
+            }
+        }
+
+        private inline fun <T> checkedTools(block: () -> T): T {
+            if (!managed) return block()
+            return try {
+                block()
+            } catch (io: IOException) {
+                throw io
+            } catch (_: Exception) {
+                interrupted(ManagedFailureStage.INVALID_TOOLS)
+            }
+        }
+        private fun interrupted(stage: ManagedFailureStage): Nothing =
+            interrupted(checkNotNull(stage.streamCode), checkNotNull(stage.hint))
+
         private fun interrupted(code: String, hint: String): Nothing {
             failureCode = code
             failureMessage = hint
@@ -544,6 +578,7 @@ internal object ManagedResponsesStream {
                     // Only a clean EOF can delimit a final text-only event. Tool
                     // batches still need a blank-line-terminated [DONE], and a
                     // managed reply must always carry both [DONE] and final usage.
+                    missingEnd()
                     check(calls.isEmpty())
                     if (source.buffer.size > 0) {
                         val line = source.buffer.readByteArray().decodeToString(throwOnInvalidSequence = true)
@@ -592,8 +627,9 @@ internal object ManagedResponsesStream {
             if (managed && event["error"] is JsonObject) {
                 // Use only known static categories. Never forward provider details.
                 when ((event["error"] as JsonObject).string("code")) {
-                    "completion_timeout" -> interrupted("completion_timeout", "等待模型超时。请先核对进度，再从上次完成处继续。")
-                    "completion_truncated" -> interrupted("completion_truncated", "回复传输中断。请核对文件或屏幕进度，再继续任务。")
+                    "completion_failed" -> interrupted(ManagedFailureStage.FAILED)
+                    "completion_timeout" -> interrupted(ManagedFailureStage.TIMED_OUT)
+                    "completion_truncated" -> interrupted(ManagedFailureStage.TRUNCATED)
                 }
             }
             check((event["error"] ?: JsonNull) == JsonNull)
@@ -668,13 +704,18 @@ internal object ManagedResponsesStream {
             check(role == null || role == "assistant")
             val fragment = delta.string("content")
             if (replay != null) rememberReasoning(delta.string("reasoning_content") ?: delta.string("reasoning"))
-            val parts = when (val value = delta["tool_calls"]) {
-                null, JsonNull -> null
-                else -> value as JsonArray
-            }
-            if (parts != null) {
-                check(parts.size <= MAX_CALLS)
-                for (part in parts) appendCall(part as JsonObject)
+            val parts = checkedTools {
+                val value = delta["tool_calls"]
+                if (value == null || value == JsonNull) return@checkedTools null
+                check(value is JsonArray && value.size <= MAX_CALLS)
+                // Parallel calls may first appear out of order in one chunk.
+                // Stable sorting preserves continuation order for the same index.
+                // appendCall still rejects any gap, missing index or ID conflict.
+                val ordered = if (managed && value.size > 1) {
+                    value.sortedBy { checkNotNull((it as JsonObject).count("index")) }
+                } else value
+                for (part in ordered) appendCall(part as JsonObject)
+                value
             }
             finish = choice.string("finish_reason")?.takeIf { managed || it.isNotEmpty() }
             // Some Gemini Chat relays pass through the native enum spelling.
@@ -687,8 +728,8 @@ internal object ManagedResponsesStream {
                 }
             }
             when (finish) {
-                "length" -> interrupted("output_limit", "已达到本次输出上限。请核对已写入的内容，再分段继续。")
-                "content_filter" -> interrupted("content_filtered", "模型服务已停止输出。请调整请求后继续。")
+                "length" -> interrupted(ManagedFailureStage.OUTPUT_LIMIT)
+                "content_filter" -> interrupted(ManagedFailureStage.FILTERED)
             }
             val validFinish = when {
                 finish == null -> true
@@ -698,7 +739,9 @@ internal object ManagedResponsesStream {
                 managed -> finish == "stop"
                 else -> finish in setOf("stop", "end_turn", "stop_sequence")
             }
-            check(validFinish)
+            if (managed && (calls.isNotEmpty() || finish == "tool_calls")) {
+                checkedTools { check(validFinish) }
+            } else check(validFinish)
             // Several Chat gateways attach running estimates to each token. Only
             // final usage is attributable to this turn.
             if (counts != null && (managed || finish != null)) {
@@ -815,15 +858,27 @@ internal object ManagedResponsesStream {
         }
 
         private fun complete() {
+            if (managed && finish == null) {
+                missingEnd()
+                throw safeFailure()
+            }
             check(committed && !terminal && finish != null)
             flushPendingText(true)
-            if (managed) checkNotNull(tokens)
+            if (managed && tokens == null) {
+                interrupted(ManagedFailureStage.MISSING_USAGE)
+            }
+            val tools = checkedTools { validatedTools() }
+            publish(tools)
+        }
+
+        private fun validatedTools(): List<JsonObject> {
             val catalog = if (request != null && calls.isNotEmpty()) SolEmbeddedAgentRuntime.toolCatalog(request) else null
-            val tools = calls.map { call ->
+            return calls.map { call ->
                 val name = call.name.toString()
                 val rawArguments = call.arguments.toString()
                 check(identifier.matches(name))
                 val tool = catalog?.let { checkNotNull(SolEmbeddedAgentRuntime.resolveWireTool(it, name)) }
+                if (name == ChatPatch.NAME) checkNotNull(tool)
                 val parameters = tool?.schema?.optionalObject("parameters")
                 val arguments = if (!managed && rawArguments.isBlank()) {
                     // Only infer {} for explicitly parameterless tools. A lost
@@ -838,16 +893,21 @@ internal object ManagedResponsesStream {
                         check(key is JsonPrimitive && key.isString && key.content in parsed)
                     }
                 }
+                val patch = if (tool?.customPatch == true)
+                    ChatPatch.input(arguments, call.callId, checkNotNull(request)) else null
                 buildJsonObject {
-                    put("type", "function_call")
+                    put("type", if (patch == null) "function_call" else "custom_tool_call")
                     put("id", call.itemId)
                     put("call_id", call.callId)
                     put("name", tool?.name ?: name)
                     tool?.group?.let { put("namespace", it) }
-                    put("arguments", arguments)
+                    if (patch == null) put("arguments", arguments) else put("input", patch)
                     put("status", "completed")
                 }
             }
+        }
+
+        private fun publish(tools: List<JsonObject>) {
             // Never cache partial or rejected batches. A missing field must clear
             // stale continuation data if the provider reuses a call identifier.
             if (replay != null && tools.isNotEmpty()) {
@@ -867,23 +927,26 @@ internal object ManagedResponsesStream {
             }
             if (text.isNotEmpty()) done(finishText())
             for (item in tools) {
+                val custom = item["type"] == JsonPrimitive("custom_tool_call")
+                val field = if (custom) "input" else "arguments"
+                val topic = if (custom) "custom_tool_call_input" else "function_call_arguments"
                 val start = JsonObject(item + mapOf(
-                    "arguments" to JsonPrimitive(""),
+                    field to JsonPrimitive(""),
                     "status" to JsonPrimitive("in_progress"),
                 ))
                 emit("response.output_item.added") {
                     put("output_index", items.size)
                     put("item", start)
                 }
-                emit("response.function_call_arguments.delta") {
+                emit("response.$topic.delta") {
                     put("item_id", item.getValue("id"))
                     put("output_index", items.size)
-                    put("delta", item.getValue("arguments"))
+                    put("delta", item.getValue(field))
                 }
-                emit("response.function_call_arguments.done") {
+                emit("response.$topic.done") {
                     put("item_id", item.getValue("id"))
                     put("output_index", items.size)
-                    put("arguments", item.getValue("arguments"))
+                    put(field, item.getValue(field))
                 }
                 done(item)
             }

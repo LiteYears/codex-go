@@ -63,6 +63,22 @@ import kotlinx.coroutines.launch
 private enum class ModelConfirmation { ACTIVATE, SELECT }
 private enum class ModelNotice { REFRESH, VERIFY_ACTIVATION, RETRY_PORTAL, BALANCE, SIGN_IN }
 
+/** The introductory offer is independent of the current account's remaining balance. */
+@Composable
+internal fun BuiltInTrialNotice(palette: OrbitPalette, textAlign: TextAlign = TextAlign.Start) {
+    Text(
+        text = solTr(
+            "符合条件的新用户首次开通内置模型，一次性免费体验额度仅为人民币 0.10 元。",
+            "Eligible new users get a one-time trial credit of CNY 0.10 when they activate the built-in model service.",
+        ),
+        modifier = Modifier.fillMaxWidth(),
+        color = palette.ink2,
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
+        textAlign = textAlign,
+    )
+}
+
 private data class ServiceStatusBadgeSpec(
     val label: String,
     val containerColor: Color,
@@ -106,6 +122,8 @@ internal fun rememberModelServiceCard(
             val status = panel.status
             if (client.current() && panel.visible) {
                 val enabled = !panel.busy && phase == Lifecycle.State.RESUMED
+                val showTrialNotice = status != null && (!status.linked || status.trialOnly) &&
+                    (selected != null || ai.sol.next.os.SolPermissionBootstrap.mobileChatModel(app).isBlank())
                 val cardBorder = if (selected != null) {
                     BorderStroke(1.dp, palette.green.copy(alpha = if (palette.isDark) 0.50f else 0.42f))
                 } else {
@@ -317,10 +335,11 @@ internal fun rememberModelServiceCard(
                                     modifier = Modifier.padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
+                                    if (showTrialNotice) BuiltInTrialNotice(palette)
                                     Text(
                                         text = solTr(
-                                            "手机上无需自备密钥。开通后即可查看额度与优惠。首次充值核实到账后，可在这里创建独立 API 密钥。",
-                                            "No key needed on your phone. Activate to see your credit and offers. Once your first top-up is verified, you can create a separate API key here.",
+                                            "手机上无需自备密钥。首次充值核实到账后，可在这里创建独立 API 密钥。",
+                                            "No key needed on your phone. Once your first top-up is verified, you can create a separate API key here.",
                                         ),
                                         color = palette.ink2,
                                         fontSize = 13.sp,
@@ -425,6 +444,7 @@ internal fun rememberModelServiceCard(
                                                 fontWeight = FontWeight.Bold,
                                             )
                                         }
+                                        if (showTrialNotice) BuiltInTrialNotice(palette)
                                     }
 
                                     if (selected != null) {
@@ -771,7 +791,8 @@ internal fun rememberModelServiceCard(
                             )
                         },
                         text = {
-                            Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (activate) BuiltInTrialNotice(palette)
                                 Text(
                                     text = if (activate) solTr(
                                         "开通后，当前登录账号将绑定新建的 Sub2 账号。Sub2 管理额度和优惠并负责结算。是否用于对话由你决定。",

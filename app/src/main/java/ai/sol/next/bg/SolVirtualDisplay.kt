@@ -104,6 +104,7 @@ class SolVirtualDisplay(
     calibration:ai.sol.next.os.TouchCalibration?=null,
     internal val measurementOnly:Boolean=false,
 ) {
+    internal val servoInput = ServoInputEpoch { releaseTouchFrame() }
     internal val adaptiveInput=if(ai.sol.next.os.TouchAdaptationPolicy.ADAPTIVE_CALIBRATION_ENABLED) calibration?.let { VirtualInputProfile(it,dpi) } else null
     private fun inputMap(vp:SolDisplayGeometry.RenderAndInputViewport,kind:VirtualInputProfile.Kind)=
         if(ai.sol.next.os.TouchAdaptationPolicy.ADAPTIVE_CALIBRATION_ENABLED) adaptiveInput?.map(vp.inputWidth,vp.inputHeight,vp.rotation,kind) else null
@@ -3275,8 +3276,44 @@ class SolVirtualDisplay(
         runCatching { shell.injectMultiTouch(displayId, intArrayOf(SolTouchTimeline.MAGIC), 0L) }.getOrDefault(false)
     }
 
+    // The two-int query cannot decode to an input packet on a legacy helper.
+    private val guardedInputAvailable by lazy {
+        runCatching { shell.injectMultiTouch(displayId, intArrayOf(SolTouchTimeline.MAGIC, -2), 0L) }
+            .getOrDefault(false)
+    }
+
+    private fun sendTimedPacket(
+        packet: IntArray, duration: Long, vp: SolDisplayGeometry.RenderAndInputViewport,
+        canStart: (() -> Boolean)?, stillOwned: (() -> Boolean)?,
+    ): Boolean {
+        if (stillOwned == null) {
+            return canStart?.invoke() != false && vp == liveInputViewport() &&
+                shell.injectMultiTouch(displayId, packet, duration)
+        }
+        if (!guardedInputAvailable || duration !in 1..1200 || canStart?.invoke() != true) return false
+        // Never compare the original pixels mid-drag. This gesture changes them.
+        // The helper calls back just before each event and cancels on revocation.
+        val guard = object : ISolInputGuard.Stub() {
+            override fun active(): Boolean {
+                val identity = android.os.Binder.clearCallingIdentity()
+                return try {
+                    aliveCached && !isSecureProtected && vp == liveInputViewport() && stillOwned()
+                } catch (_: Exception) {
+                    false
+                } finally {
+                    android.os.Binder.restoreCallingIdentity(identity)
+                }
+            }
+        }
+        return guard.active() && shell.injectGuardedMultiTouch(displayId, packet, guard)
+    }
+
     /** Synchronous shell receipt. Only a real completed sequence (all UPs accepted) returns true. */
-    fun injectTimedMultiTouchNorm(tracks: List<MultiTouchTrack>): Boolean {
+    fun injectTimedMultiTouchNorm(
+        tracks: List<MultiTouchTrack>,
+        canStart: () -> Boolean = { true },
+        stillOwned: (() -> Boolean)? = null,
+    ): Boolean {
         if (destroyed || removedBySystem.get() || isSecureProtected || tracks.size !in 1..5) return false
         val vp = currentViewport(forceShellPoll = true)
         if (vp.inputWidth < 2 || vp.inputHeight < 2) return false
@@ -3322,7 +3359,7 @@ class SolVirtualDisplay(
         if (destroyed || removedBySystem.get() || isSecureProtected || liveInputViewport() != vp) return false
         notifyActivityInteraction()
         return dispatchPointer({ SolPointerEvents.show(displayId, tracks) }) {
-            shell.injectMultiTouch(displayId, packet, paths.maxOf { it.end }) &&
+            sendTimedPacket(packet, paths.maxOf { it.end }, vp, canStart, stillOwned) &&
                 !destroyed && !removedBySystem.get() && liveInputViewport() == vp
         }
     }
@@ -3606,6 +3643,8 @@ class SolVirtualDisplay(
         x2Frac: Float,
         y2Frac: Float,
         durationMs: Long = 320L,
+        canStart: (() -> Boolean)? = null,
+        stillOwned: (() -> Boolean)? = null,
     ): Boolean {
         if (destroyed) return false
         val vp = currentViewport(forceShellPoll = false)
@@ -3615,7 +3654,7 @@ class SolVirtualDisplay(
         val fy1 = (safeFraction(y1Frac).toDouble() * (inputH - 1)).toFloat()
         val fx2 = (safeFraction(x2Frac).toDouble() * (inputW - 1)).toFloat()
         val fy2 = (safeFraction(y2Frac).toDouble() * (inputH - 1)).toFloat()
-        return injectSwipePixels(fx1, fy1, fx2, fy2, inputW, inputH, durationMs)
+        return injectSwipePixels(fx1, fy1, fx2, fy2, inputW, inputH, durationMs, canStart, stillOwned)
     }
 
     fun injectSwipeNorm(x1: Int, y1: Int, x2: Int, y2: Int, durationMs: Long = 320L): Boolean {
@@ -3638,6 +3677,8 @@ class SolVirtualDisplay(
         logicalW: Int,
         logicalH: Int,
         durationMs: Long,
+        canStart: (() -> Boolean)? = null,
+        stillOwned: (() -> Boolean)? = null,
     ): Boolean {
         notifyActivityInteraction()
         val dur = durationMs.coerceIn(80L, 1_500L)
@@ -3678,11 +3719,12 @@ class SolVirtualDisplay(
                             path.end,
                         )
                     }) {
-                        shell.injectMultiTouch(displayId, encoded, path.end) && !destroyed && vp == liveInputViewport()
+                        sendTimedPacket(encoded, path.end, vp, canStart, stillOwned) && !destroyed && vp == liveInputViewport()
                     }
                 }
             }
         }
+        if (stillOwned != null || canStart != null) return false
         val xs = IntArray(points)
         val ys = IntArray(points)
         val times = LongArray(points)
@@ -3705,13 +3747,16 @@ class SolVirtualDisplay(
         durationMs: Long = 600L,
         holdMs: Long = 0L,
         settleMs: Long = 0L,
+        canStart: (() -> Boolean)? = null,
+        stillOwned: (() -> Boolean)? = null,
     ): Boolean {
         if (destroyed || removedBySystem.get() || points.size !in 2..SolTouchTimeline.MAX_POINTS ||
             points.any { it.first !in 0..999 || it.second !in 0..999 })return false
         val vp=currentViewport(forceShellPoll = false)
         val pixels=points.map { (x,y)->normToPx(x,vp.inputWidth) to normToPx(y,vp.inputHeight) }
         val effectiveSettle = if (settleMs == 0L && durationMs >= 160L && points.size + (if (holdMs > 0L) 1 else 0) < SolTouchTimeline.MAX_POINTS) 18L else settleMs
-        return sendDrag(vp,pixels,holdMs,durationMs,effectiveSettle)
+        val settle = if (stillOwned == null) effectiveSettle else minOf(effectiveSettle, (1200L - holdMs - durationMs).coerceAtLeast(0))
+        return sendDrag(vp,pixels,holdMs,durationMs,settle,canStart = canStart,stillOwned = stillOwned)
     }
 
     // Timed helpers interpolate the original, pixel-accurate anchor points. Older helpers
@@ -3720,6 +3765,8 @@ class SolVirtualDisplay(
         vp:SolDisplayGeometry.RenderAndInputViewport, pixels:List<Pair<Int,Int>>,
         hold:Long,move:Long,settle:Long,
         alreadyMarked: Boolean = false,
+        canStart: (() -> Boolean)? = null,
+        stillOwned: (() -> Boolean)? = null,
     ):Boolean {
         val anchors=DragPath.plan(pixels,hold,move,settle) ?: return false
         if(destroyed || removedBySystem.get() || vp!=liveInputViewport() ||
@@ -3745,9 +3792,10 @@ class SolVirtualDisplay(
                 0L,anchors.times.last(),markers)
             if(vp!=liveInputViewport())return false
             return dispatchPointer({ SolPointerEvents.show(displayId,listOf(track)) }) {
-                shell.injectMultiTouch(displayId,packet,anchors.times.last()) && !destroyed && vp==liveInputViewport()
+                sendTimedPacket(packet, anchors.times.last(), vp, canStart, stillOwned) && !destroyed && vp==liveInputViewport()
             }
         }
+        if (stillOwned != null || canStart != null) return false
         val dense=DragPath.interpolate(anchors)
         return dispatchStroke(dense.xs,dense.ys,dense.times,vp.inputWidth,vp.inputHeight)
     }

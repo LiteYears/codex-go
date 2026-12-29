@@ -81,6 +81,14 @@ internal class MobileComputerUseShare(private val app: SolNextApp) {
                 recipient.candidate.profileId == selected.candidate.profileId &&
                 recipient.routeSnapshot == selected.routeSnapshot
 
+        fun mayYieldRead(account: String, thread: String, requested: String, route: SelectedBuilderRoute?,
+                         shown: Preview?, live: SlotView?): Boolean =
+            !mirror && !nativeOnly && slot.humanTakeover && belongsTo(account, thread) &&
+                validThreadId(thread) && acceptsRoute(route, true) && retainsSlot(live) &&
+                shown == Preview(account, thread, slot.id, slot.displayId, slot.previewEpoch, slot.appPkg) &&
+                (requested.isBlank() || requested.trim().equals(slot.id, true) ||
+                    requested.trim().toIntOrNull() == slot.index)
+
         fun retainsSlot(live: SlotView?): Boolean = live != null && live.matchesTarget(slot) &&
             live.appPkg == slot.appPkg && live.backendMode == "shell_vd" &&
             live.inputWidth == slot.inputWidth && live.inputHeight == slot.inputHeight &&
@@ -171,6 +179,27 @@ internal class MobileComputerUseShare(private val app: SolNextApp) {
         if (!release(prior)) return false
         return start(owner, thread, target, liveReactions = true, liveImages = grant.images, consent = grant,
             continuous = true, automatic = shown, current = current, history = history)
+    }
+
+    // Only a new read may switch drivers. Pin its target before closing the old grant.
+    // Null preserves ordinary screen selection. Empty means this handoff failed closed.
+    fun yieldForRead(account: String, thread: String, requested: String, route: SelectedBuilderRoute?,
+                     current: () -> Boolean): String? {
+        val session = _state.value ?: return null
+        if (session.mirror || !session.belongsTo(account, thread)) return null
+        if (requested.isNotBlank() && !requested.trim().equals(session.slot.id, true) &&
+            requested.trim().toIntOrNull() != session.slot.index) return null
+        if (!session.callMutex.tryLock()) return ""
+        try {
+            val shown = synchronized(lock) { preview?.takeUnless { it in stoppedPreviews } }
+            val live = pool.snapshotStates().singleOrNull { it.id == session.slot.id }
+            if (!session.mayYieldRead(account, thread, requested, route, shown, live) ||
+                !active(session, current) || synchronized(lock) { preview !== shown } ||
+                !release(session) || !current()) return ""
+            return session.slot.id
+        } finally {
+            session.callMutex.unlock()
+        }
     }
 
     // Skydive marks the slot running during a gesture. Pause passive capture
@@ -533,10 +562,7 @@ internal class MobileComputerUseShare(private val app: SolNextApp) {
                         update = watch(session, SharedScreenWatch("any", timeout), true, live)
                     } else {
                         val request = buildJsonObject { put("actions", JsonArray(listOf(action))) }
-                        val reply = runActions(session, request, true, live, computer = true, forScript = true)
-                        val text = ((reply["content"] as? JsonArray)?.firstOrNull() as? JsonObject)?.get("text")
-                        if ((text as? JsonPrimitive)?.contentOrNull?.startsWith("未执行输入") == true)
-                            throw IllegalArgumentException("屏幕已变化，未执行输入。请先重新读取。")
+                        runActions(session, request, true, live, computer = true, forScript = true)
                     }
                     val screen = checkNotNull(observed()) { "共享已结束。" }
                     last = screen
@@ -547,7 +573,8 @@ internal class MobileComputerUseShare(private val app: SolNextApp) {
                         put("epoch", screen.frameEpoch)
                         put("ui_changed", update?.ui ?: (before != null && before.nodes != screen.nodes))
                         put("visual_changed", update?.visual ?: (before != null && before.visualSignature != screen.visualSignature))
-                        put("changed", update?.matched ?: (before != null && before.visualSignature != screen.visualSignature))
+                        put("changed", update?.matched ?: (before != null &&
+                            (before.nodes != screen.nodes || before.visualSignature != screen.visualSignature)))
                         put("age_ms", (SystemClock.uptimeMillis() - screen.capturedAtUptimeMs).coerceAtLeast(0L))
                         put("local_fps", session.feed?.fps?.value ?: 0)
                         update?.let { put("wait_ms", it.waitMs) }
@@ -623,9 +650,15 @@ internal class MobileComputerUseShare(private val app: SolNextApp) {
         current: () -> Boolean,
         computer: Boolean = false,
         prefix: String = "",
+    ): JsonObject = deliver(session, readChecked(session, includeImage, current), computer, prefix)
+
+    private fun deliver(
+        session: State,
+        screen: SharedScreen,
+        computer: Boolean,
+        prefix: String,
         forScript: Boolean = false,
     ): JsonObject {
-        val screen = readChecked(session, includeImage, current)
         remember(session, screen)
         if (forScript) return response(prefix, null)
         val text = if (computer) buildString {
@@ -650,13 +683,14 @@ internal class MobileComputerUseShare(private val app: SolNextApp) {
         if (computer && !includeImage) throw IllegalArgumentException("此模型路由不能接收 computer 截图。")
         val slot = session.slot
         val requested = (args["observation_id"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-        val frame = synchronized(lock) {
+        val basis = synchronized(lock) {
             if (_state.value !== session) throw IllegalStateException("共享会话已结束。")
             if (!computer && (requested == null || requested != observation?.id)) {
                 throw IllegalArgumentException("act 需要最近一次 observe 返回的未使用 observation_id。")
             }
-            observation?.screen
+            observation
         }
+        val frame = basis?.screen
         val raw = JsonObject(args.filterKeys { it != "op" && it != "include_image" && (computer || it != "observation_id") })
         if (computer && raw.keys != setOf("actions")) throw IllegalArgumentException("computer_call 需要 actions 数组。")
         val actions = SharedScreenAction.parse(raw, frame?.width ?: slot.inputWidth, frame?.height ?: slot.inputHeight)
@@ -669,37 +703,37 @@ internal class MobileComputerUseShare(private val app: SolNextApp) {
         // reusable coordinate basis for an unrelated retry.
         synchronized(lock) {
             if (_state.value !== session) throw IllegalStateException("共享会话已结束。")
+            if (observation !== basis) throw IllegalStateException("观察已更新或已使用，未执行输入，请重新观察。")
             observation = null
         }
         val needsFrame = actions.any { it.action != "screenshot" && it.action != "wait" }
-        if (needsFrame && (frame == null || (computer && frame.jpeg == null) ||
-                !pool.sharedScreenObservationUsable(slot, frame))) {
+        if (needsFrame && (frame == null || (computer && frame.jpeg == null))) {
+            if (forScript) throw IllegalArgumentException("未执行输入，请先重新读取截图。")
             if (!computer) throw IllegalArgumentException("屏幕观察已过期，请重新 observe。")
-            return capture(session, true, current, computer = true, prefix = "未执行输入，请检查最新截图。")
+            return capture(session, true, current, computer = true, prefix = "未执行输入，请检查最新截图。\n")
         }
 
         val fastCurrent = fastCurrent(session, current)
-        for ((index, action) in actions.withIndex()) {
-            if (!active(session, current)) throw IllegalStateException("执行第 ${index + 1} 步前共享会话已失效。")
-            val ok = when (action.action) {
-                "tap", "swipe", "drag", "type", "key" -> frame != null && pool.computerUseInput(
+        val result = SharedInputBatch.run(
+            actions, frame, SystemClock::uptimeMillis,
+            active = { active(session, current) },
+            usable = { pool.sharedScreenObservationUsable(slot, it, SharedInputBatch.MAX_AGE_MS) },
+            read = { readChecked(session, includeImage, current) },
+        ) { action, observed ->
+            when (action.action) {
+                "tap", "swipe", "drag", "gesture", "type", "key" -> pool.computerUseInput(
                     slot, action.action, x = action.x, y = action.y, x2 = action.x2, y2 = action.y2,
                     text = action.text, keyCode = action.keyCode, durationMs = action.durationMs,
-                    currentSession = fastCurrent, expectedFrame = frame, dragPath = action.path,
+                    currentSession = fastCurrent, expectedFrame = observed, dragPath = action.path, tracks = action.tracks,
                 )
-                "node_click", "node_long_click" -> frame != null &&
-                    pool.sharedScreenObservationUsable(slot, frame) &&
-                    pool.sharedScreenNodeClick(slot, frame, action.nodeId, action.action == "node_long_click", fastCurrent)
-                "wait" -> {
-                    delay(action.durationMs.coerceIn(0L, SharedScreenAction.MAX_WAIT_MS))
-                    true
-                }
-                "screenshot" -> true
+                "node_click", "node_long_click" ->
+                    pool.sharedScreenNodeClick(slot, observed, action.nodeId, action.action == "node_long_click", fastCurrent)
                 else -> false
             }
-            if (!ok || !active(session, current)) throw IllegalStateException("第 ${index + 1} 步未完成或屏幕状态已变化。")
         }
-        return capture(session, includeImage, current, computer, "已完成 ${actions.size} 个动作。\n", forScript)
+        // A script must stop immediately. Do not grant input on a screenshot it never received.
+        if (result.stopped && forScript) throw IllegalArgumentException(result.report + "请先重新读取截图。")
+        return deliver(session, result.screen, computer, result.report, forScript)
     }
 
     private fun active(session: State, current: () -> Boolean): Boolean {
@@ -818,12 +852,12 @@ internal class MobileComputerUseShare(private val app: SolNextApp) {
             put("actions", buildJsonObject {
                 put("type", "array")
                 put("maxItems", SharedScreenAction.MAX_ACTIONS)
-                put("description", "For op=act, provide at most four actions. Prefer click_node/long_click_node with a fresh #id. Coordinate actions are accepted only while the observed frame remains current.")
+                put("description", "Provide at most four actions. Prefer click_node/long_click_node with a fresh #id. Coordinate actions are accepted only while the observed frame remains current.")
                 put("items", actionSchema())
             })
             put("observation_id", buildJsonObject {
                 put("type", "string")
-                put("description", "Required for op=act. Copy observation_id from the immediately preceding observe result. Each observation ID can be used once.")
+                put("description", "Required when sending actions. Copy observation_id from the immediately preceding observe result. Each observation ID can be used once.")
             })
             put("action", buildJsonObject {
                 put("type", "object")
@@ -859,7 +893,7 @@ internal class MobileComputerUseShare(private val app: SolNextApp) {
                         add(JsonPrimitive("click_node"))
                         add(JsonPrimitive("long_click_node"))
                     }
-                    listOf("click", "double_click", "scroll", "drag", "type", "keypress", "wait", "screenshot")
+                    listOf("click", "double_click", "scroll", "drag", "gesture", "type", "keypress", "wait", "screenshot")
                         .forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) }
                 })
             })
@@ -885,21 +919,42 @@ internal class MobileComputerUseShare(private val app: SolNextApp) {
                 put("minimum", 0)
                 put("maximum", SharedScreenAction.MAX_WAIT_MS)
             })
-            put("path", buildJsonObject {
+            put("duration_ms", buildJsonObject {
+                put("type", "integer")
+                put("minimum", SharedScreenAction.MIN_DRAG_MS)
+                put("maximum", SharedScreenAction.MAX_GESTURE_MS)
+                put("description", "Optional drag duration in milliseconds. Default 600.")
+            })
+            put("path", pathSchema(timed = false))
+            put("tracks", buildJsonObject {
                 put("type", "array")
-                put("items", buildJsonObject {
-                    put("type", "object")
-                    put("properties", buildJsonObject {
-                        put("x", buildJsonObject { put("type", "number") })
-                        put("y", buildJsonObject { put("type", "number") })
-                    })
-                    put("required", buildJsonArray {
-                        add(kotlinx.serialization.json.JsonPrimitive("x"))
-                        add(kotlinx.serialization.json.JsonPrimitive("y"))
+                put("minItems", 1)
+                put("maxItems", SharedScreenAction.MAX_FINGERS)
+                put("items", pathSchema(timed = true))
+                put("description", "For gesture, one path per finger in current screen pixels. Increase ms strictly within each path. At least one starts at 0 and all fingers must overlap in time.")
+            })
+        }
+
+        private fun pathSchema(timed: Boolean): JsonObject = buildJsonObject {
+            put("type", "array")
+            put("minItems", 2)
+            put("maxItems", SharedScreenAction.MAX_POINTS)
+            put("items", buildJsonObject {
+                put("type", "object")
+                put("properties", buildJsonObject {
+                    put("x", buildJsonObject { put("type", "number") })
+                    put("y", buildJsonObject { put("type", "number") })
+                    if (timed) put("ms", buildJsonObject {
+                        put("type", "integer")
+                        put("minimum", 0)
+                        put("maximum", SharedScreenAction.MAX_GESTURE_MS)
                     })
                 })
-                put("minItems", 2)
-                put("maxItems", 64)
+                put("required", buildJsonArray {
+                    add(JsonPrimitive("x"))
+                    add(JsonPrimitive("y"))
+                    if (timed) add(JsonPrimitive("ms"))
+                })
             })
         }
     }
