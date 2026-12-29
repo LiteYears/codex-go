@@ -234,7 +234,7 @@ internal object ManagedResponsesStream {
     }
 
     private fun JsonObject.count(key: String): Int? {
-        val value = get(key) ?: return null
+        val value = get(key)?.takeUnless { it is JsonNull } ?: return null
         return (value as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull?.takeIf { it >= 0 }
             ?: error("count")
     }
@@ -395,7 +395,9 @@ internal object ManagedResponsesStream {
             } else if (!idValue.isNullOrBlank() && idValue.length > 256) return false
             if (!modelValue.isNullOrBlank()) upstreamModel = modelValue
             if (!idValue.isNullOrBlank()) upstreamId = idValue
-            rememberReasoning(fields[14].string ?: fields[15].string)
+            val rc = fields[14].string
+            val r = fields[15].string
+            rememberReasoning(rc?.takeIf { it.isNotEmpty() } ?: r ?: rc)
             val fragment = fields[10].string
             // Match the AST branch: a private reasoning frame must not commit the HTTP response.
             if (fragment.isNullOrEmpty() && role.string.isNullOrEmpty()) return true
@@ -582,8 +584,10 @@ internal object ManagedResponsesStream {
                     check(calls.isEmpty())
                     if (source.buffer.size > 0) {
                         val line = source.buffer.readByteArray().decodeToString(throwOnInvalidSequence = true)
-                        check(line.startsWith("data:"))
-                        data.append(line)
+                        if (managed || (line.isNotBlank() && !line.startsWith(':'))) {
+                            check(line.startsWith("data:"))
+                            data.append(line)
+                        }
                     }
                     if (!data.isEmpty() || event.isNotEmpty()) acceptFrame(data, event)
                     if (!terminal) {
@@ -612,8 +616,11 @@ internal object ManagedResponsesStream {
                     line.startsWith("event:") -> {
                         val name = line.substring(6).trim()
                         check(event.isEmpty() || event == name)
-                        check(name.isEmpty() || name == "message" || name == "chat.completion.chunk" ||
-                            name in heartbeats || name == "done" || (!managed && name == "delta"))
+                        check(
+                            name.isEmpty() || name == "message" || name == "chat.completion.chunk" ||
+                                name in heartbeats || name == "done" ||
+                                (!managed && name != "error"),
+                        )
                         event = name
                     }
                     line.startsWith(':') || line.startsWith("id:") || line.startsWith("retry:") -> Unit
@@ -646,26 +653,33 @@ internal object ManagedResponsesStream {
                     upstreamModel = value
                 }
             }
-            event.string("id")?.let { value ->
-                if (managed) {
-                    check(value.isNotBlank() && value.length <= 160 && (upstreamId == null || upstreamId == value))
-                    upstreamId = value
-                } else if (value.isNotBlank()) {
-                    check(value.length <= 256)
-                    upstreamId = value
+            when (val rawId = event["id"]) {
+                null, JsonNull -> Unit
+                is JsonPrimitive -> {
+                    if (managed) {
+                        check(rawId.isString)
+                        val value = rawId.content
+                        check(value.isNotBlank() && value.length <= 160 && (upstreamId == null || upstreamId == value))
+                        upstreamId = value
+                    } else if (rawId.isString && rawId.content.isNotBlank()) {
+                        check(rawId.content.length <= 256)
+                        upstreamId = rawId.content
+                    }
                 }
+                else -> check(!managed)
             }
             val counts = event.optionalObject("usage")?.takeUnless { !managed && it.isEmpty() }
             val choicesElem = event["choices"]
             val choices = when {
                 choicesElem is JsonArray -> choicesElem
-                !managed && (choicesElem == null || choicesElem is JsonNull) &&
-                    (counts != null || event.string("type").orEmpty() in heartbeats) -> JsonArray(emptyList())
+                !managed && (choicesElem == null || choicesElem is JsonNull) -> JsonArray(emptyList())
                 else -> error("choices")
             }
             if (choices.isEmpty()) {
-                // Azure / OneAPI / NewAPI / OpenRouter frequently emit leading empty-choices metadata frames.
-                if (!managed && finish == null && (counts == null || studio)) return
+                // Azure / OneAPI / NewAPI / OpenRouter / NVIDIA frequently emit leading or mid-stream
+                // empty-choices metadata frames (sometimes with preliminary usage). Wait for finish_reason
+                // before recording usage so streams without a finish_reason still fail at complete().
+                if (!managed && finish == null) return
                 check(finish != null)
                 // Some Chat endpoints still send the empty usage trailer even
                 // when token accounting was not requested or is unavailable.
@@ -674,18 +688,22 @@ internal object ManagedResponsesStream {
                 return
             }
             if (finish != null) {
-                if (!managed && counts != null && choices.size == 1) {
+                if (!managed && choices.size == 1) {
                     val trailer = choices.single() as JsonObject
                     check((trailer.count("index") ?: 0) == 0 && (trailer["error"] ?: JsonNull) == JsonNull)
                     check(trailer.string("finish_reason").let { it.isNullOrEmpty() || it == finish })
                     check((trailer["message"] ?: JsonNull) == JsonNull)
                     trailer.optionalObject("delta")?.let { delta ->
+                        check((delta["error"] ?: JsonNull) == JsonNull)
                         check(delta.all { (key, value) ->
-                            value == JsonNull || key in setOf("content", "role", "reasoning_content", "reasoning") &&
-                                value == JsonPrimitive("") || key == "tool_calls" && value is JsonArray && value.isEmpty()
+                            value == JsonNull ||
+                                key in setOf("content", "role", "reasoning_content", "reasoning", "refusal") &&
+                                value == JsonPrimitive("") ||
+                                key in setOf("tool_calls", "annotations", "reasoning_details") &&
+                                value is JsonArray && value.isEmpty()
                         })
                     }
-                    acceptUsage(counts)
+                    if (counts != null) acceptUsage(counts)
                     return
                 }
                 error("after_finish")
@@ -701,9 +719,13 @@ internal object ManagedResponsesStream {
                 else choice.optionalObject("delta") ?: JsonObject(emptyMap())
             check((delta["error"] ?: JsonNull) == JsonNull)
             val role = delta.string("role")?.takeIf { managed || it.isNotEmpty() }
-            check(role == null || role == "assistant")
+            check(role == null || role == "assistant" || (!managed && role == "model"))
             val fragment = delta.string("content")
-            if (replay != null) rememberReasoning(delta.string("reasoning_content") ?: delta.string("reasoning"))
+            if (replay != null) {
+                val rc = delta.string("reasoning_content")
+                val r = delta.string("reasoning")
+                rememberReasoning(rc?.takeIf { it.isNotEmpty() } ?: r ?: rc)
+            }
             val parts = checkedTools {
                 val value = delta["tool_calls"]
                 if (value == null || value == JsonNull) return@checkedTools null
@@ -711,7 +733,7 @@ internal object ManagedResponsesStream {
                 // Parallel calls may first appear out of order in one chunk.
                 // Stable sorting preserves continuation order for the same index.
                 // appendCall still rejects any gap, missing index or ID conflict.
-                val ordered = if (managed && value.size > 1) {
+                val ordered = if (value.size > 1 && (managed || value.all { (it as? JsonObject)?.count("index") != null })) {
                     value.sortedBy { checkNotNull((it as JsonObject).count("index")) }
                 } else value
                 for (part in ordered) appendCall(part as JsonObject)
@@ -735,7 +757,7 @@ internal object ManagedResponsesStream {
                 finish == null -> true
                 // AI Studio's Chat SSE can terminate a tool delta with lower-case
                 // stop. Still require [DONE] and validate the entire batch.
-                calls.isNotEmpty() -> finish == "tool_calls" || studio && finish == "stop"
+                calls.isNotEmpty() -> finish == "tool_calls" || (!managed && finish == "function_call") || studio && finish == "stop"
                 managed -> finish == "stop"
                 else -> finish in setOf("stop", "end_turn", "stop_sequence")
             }

@@ -92,4 +92,65 @@ class ToolReasoningCacheTest {
         limited.remember(listOf("long"), JsonPrimitive("12345"))
         assertEquals(JsonPrimitive(""), assistant("long", limited)["reasoning_content"])
     }
+
+    @Test fun kimiAndGlmFamiliesGetEmptyReasoningPassbackAndReasoningFallbackIsCaptured() {
+        for (modelId in listOf("moonshotai/kimi-k2.6", "moonshotai/Kimi-K3", "z-ai/glm-5.3", "z-ai/glm-5.3-flash", "glm-4.5")) {
+            val r = cache.Route("a", "https://integrate.api.nvidia.com/v1", modelId)
+            assertEquals(modelId, JsonPrimitive(""), assistant("c1", r)["reasoning_content"])
+            assertEquals(modelId, JsonPrimitive(""), assistant("c1", r)["content"])
+        }
+        val ordinary = cache.Route("a", url, "ordinary-model")
+        assertNull(assistant("c1", ordinary)["reasoning_content"])
+
+        val fallbackReply = Json.parseToJsonElement("""
+            {"choices":[{"message":{"content":null,"reasoning_content":"","reasoning":"alt-thought",
+              "tool_calls":[{"id":"r1","function":{"name":"read","arguments":"{}"}}]}}]}
+        """).jsonObject
+        SolEmbeddedAgentRuntime.buildResponsesSseFromChat(fallbackReply, replay = ordinary)
+        assertEquals(JsonPrimitive("alt-thought"), assistant("r1", ordinary)["reasoning_content"])
+    }
+
+    @Test fun stripAndEmptyReasoningRecoveryHelpersAndSessionFlags() {
+        val original = Json.parseToJsonElement("""
+            {"model":"moonshotai/kimi-k2.6","reasoning_effort":"high","thinking":{"type":"disabled"},"messages":[
+             {"role":"user","content":"before"},
+             {"role":"assistant","reasoning_content":"old","content":null,"tool_calls":[{"id":"old"}]},
+             {"role":"tool","tool_call_id":"old","content":"ok"},
+             {"role":"user","content":"now"},
+             {"role":"assistant","content":null,"tool_calls":[{"id":"cur"}]},
+             {"role":"tool","tool_call_id":"cur","content":"done"}]}
+        """).jsonObject
+        val stripped = SolEmbeddedAgentRuntime.chatWithoutReasoningContent(original)
+        assertFalse("thinking" in stripped)
+        assertEquals(JsonPrimitive("high"), stripped["reasoning_effort"])
+        assertFalse("reasoning_content" in stripped.toString())
+
+        val injected = SolEmbeddedAgentRuntime.chatWithEmptyReasoningContent(original)
+        assertFalse("thinking" in injected)
+        val msgs = injected.getValue("messages").jsonArray.map { it.jsonObject }
+        assertEquals(JsonPrimitive(""), msgs[4]["reasoning_content"])
+        assertEquals(JsonPrimitive(""), msgs[4]["content"])
+        assertEquals(JsonPrimitive("old"), msgs[1]["reasoning_content"])
+    }
+
+    @Test fun byokDefaultMaxTokensAndLongReasoningCoverNonGeminiModels() {
+        val kimiMeta = ai.sol.next.core.net.SolProviderGateway.ModelMetadata(
+            id = "moonshotai/kimi-k2.6",
+            maxOutputTokens = 262_144L,
+            supportsReasoning = true,
+            reasoningEfforts = listOf("enabled"),
+        )
+        assertTrue(kimiMeta.supportedLevels.isEmpty())
+        assertEquals(65_536, SolEmbeddedAgentRuntime.defaultChatMaxOutputTokens("moonshotai/kimi-k2.6", "https://integrate.api.nvidia.com/v1", kimiMeta))
+        assertEquals(65_536, SolEmbeddedAgentRuntime.defaultChatMaxOutputTokens("z-ai/glm-5.3", "https://integrate.api.nvidia.com/v1", null))
+        assertEquals(65_536, SolEmbeddedAgentRuntime.defaultChatMaxOutputTokens("deepseek-flash", "https://api.deepseek.com/v1", null))
+        assertEquals(16_384, SolEmbeddedAgentRuntime.defaultChatMaxOutputTokens("my-local-model", "http://127.0.0.1:11434/v1", null))
+
+        assertTrue(SolEmbeddedAgentRuntime.isLongReasoningRequest("moonshotai/kimi-k2.6", "https://integrate.api.nvidia.com/v1", "high", kimiMeta))
+        assertTrue(SolEmbeddedAgentRuntime.isLongReasoningRequest("moonshotai/kimi-k2.6", "https://integrate.api.nvidia.com/v1", "auto", kimiMeta))
+        assertTrue(SolEmbeddedAgentRuntime.isLongReasoningRequest("z-ai/glm-5.3", "https://integrate.api.nvidia.com/v1", "", null))
+        assertTrue(SolEmbeddedAgentRuntime.isLongReasoningRequest("deepseek-flash", "https://api.deepseek.com/v1", "enabled", null))
+        assertFalse(SolEmbeddedAgentRuntime.isLongReasoningRequest("moonshotai/kimi-k2.6", "https://integrate.api.nvidia.com/v1", "low", kimiMeta))
+        assertFalse(SolEmbeddedAgentRuntime.isLongReasoningRequest("gpt-image-1", "https://api.openai.com/v1", "high", null))
+    }
 }

@@ -975,6 +975,19 @@ class FrontierSpeedCoreTest {
                 modelName = "deepseek-reasoner",
             ),
         )
+        // High reasoning on reasoning-heavy non-Gemini models also preserves generous 75s silence window
+        for (modelId in listOf("moonshotai/kimi-k2.6", "z-ai/glm-5.3", "deepseek-flash")) {
+            assertEquals(
+                modelId,
+                75_000L,
+                SolMeshClient.computeSmartStreamIdleReadTimeoutMs(
+                    configuredStreamReadTimeoutMs = 35_000L,
+                    recommendedTimeoutMs = 140_000L,
+                    effectiveLevel = "high",
+                    modelName = modelId,
+                ),
+            )
+        }
         // Explicit short test override is always respected
         assertEquals(
             1_200L,

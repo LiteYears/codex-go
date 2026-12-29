@@ -42,6 +42,9 @@ class SolCcSwitchPresetsTest {
         }
         assertTrue(rows.any { it.searchAliases.any { alias -> "spark" in alias } })
         assertTrue(rows.any { it.modelMetadata.contextWindow != null && it.modelMetadata.inputModalities.isNotEmpty() })
+        val nvidiaRows = rows.filter { it.name.equals("Nvidia", ignoreCase = true) }
+        assertTrue(nvidiaRows.isNotEmpty())
+        assertTrue(nvidiaRows.all { it.modelMetadata.reasoning == true && "enabled" !in it.modelMetadata.reasoningEfforts })
     }
 
     @Test fun oldPresetRowsRemainReadableWithNewOptionalMetadata() {

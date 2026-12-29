@@ -276,16 +276,35 @@ class SolMeshClient(
             if (configuredStreamReadTimeoutMs > DEFAULT_STREAM_READ_TIMEOUT_MS) {
                 return maxOf(configuredStreamReadTimeoutMs, recommendedTimeoutMs).coerceIn(1_000L, 180_000L)
             }
-            val lowModel = modelName.trim().lowercase()
-            val isReasoningHeavyModel = lowModel.contains("reasoner") ||
-                lowModel.contains("-r1") ||
-                lowModel.contains("thinking") ||
-                lowModel.startsWith("o1") ||
-                lowModel.startsWith("o3") ||
-                lowModel.startsWith("o4") ||
-                lowModel.startsWith("qwq") ||
-                lowModel.startsWith("qvq") ||
-                lowModel.contains("gemini-2.5-pro")
+            val bareModel = ai.sol.next.core.v2.SolAnyModelMasterEngine.normalizeBareModelId(modelName)
+            val isReasoningHeavyModel = bareModel.contains("reasoner") ||
+                bareModel.contains("-r1") ||
+                bareModel.contains("thinking") ||
+                bareModel.startsWith("o1") ||
+                bareModel.startsWith("o3") ||
+                bareModel.startsWith("o4") ||
+                bareModel.startsWith("qwq") ||
+                bareModel.startsWith("qvq") ||
+                bareModel.startsWith("qwen3") ||
+                bareModel.startsWith("kimi-k2") ||
+                bareModel.startsWith("kimi-k3") ||
+                bareModel.startsWith("glm-4.5") ||
+                bareModel.startsWith("glm-4.6") ||
+                bareModel.startsWith("glm-4.7") ||
+                bareModel.startsWith("glm-5") ||
+                bareModel.startsWith("glm-z1") ||
+                bareModel.startsWith("grok-3-mini") ||
+                bareModel.startsWith("grok-4") ||
+                bareModel.startsWith("gpt-5") ||
+                bareModel.startsWith("gpt-6") ||
+                bareModel.startsWith("gemini-2.5") ||
+                bareModel.startsWith("gemini-3") ||
+                bareModel.startsWith("gemini-4") ||
+                bareModel.startsWith("claude-opus") ||
+                bareModel.startsWith("claude-sonnet") ||
+                bareModel.startsWith("claude-fable") ||
+                (SolProviderGateway.isDeepSeekFamilyTarget(modelName) &&
+                    SolProviderGateway.isAllowedDeepSeekModel(modelName))
             val level = effectiveLevel.trim().lowercase()
             val idleCap = when {
                 level in setOf("none", "off", "0", "disabled", "minimal", "low", "fast") ->
@@ -824,13 +843,7 @@ class SolMeshClient(
         val bare = ai.sol.next.core.v2.SolAnyModelMasterEngine.normalizeBareModelId(model)
         val isOpenAiReasoning = ai.sol.next.core.v2.SolAnyModelMasterEngine.isOpenAiReasoningModel(bare) ||
             bare.contains("codex")
-        val supportsPassback = bare.startsWith("deepseek") ||
-            bare.startsWith("kimi-k2.5") ||
-            bare.startsWith("kimi-k2-thinking") ||
-            bare.startsWith("glm-4.5") ||
-            bare.startsWith("glm-4.6") ||
-            bare.startsWith("glm-4.7") ||
-            bare.startsWith("glm-5")
+        val supportsPassback = SolProviderGateway.requiresReasoningContentPassback(model, baseUrl)
         return EndpointCapabilities(
             supportsVision = !isKnownTextOnlyModel(model, baseUrl),
             supportsReasoningEffort = supportsReasoningEffortParam(model, baseUrl),

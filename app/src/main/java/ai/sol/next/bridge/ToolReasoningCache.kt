@@ -19,7 +19,7 @@ internal class ToolReasoningCache(
 
     inner class Route(private val owner: String, private val endpoint: String, private val model: String) {
         val googleStudio = AiStudioInference.isStudio(endpoint)
-        private val deepSeek = SolProviderGateway.isDeepSeekFamilyTarget(model, endpoint)
+        private val requiresPassback = SolProviderGateway.requiresReasoningContentPassback(model, endpoint)
         private fun key(id: String) = Key(owner, endpoint, model, id)
 
         fun remember(ids: List<String>, field: JsonElement?) = synchronized(values) {
@@ -106,7 +106,7 @@ internal class ToolReasoningCache(
                     calls.firstNotNullOfOrNull { call ->
                         (call as? JsonObject)?.get("id")?.jsonPrimitive?.contentOrNull?.let { values[key(it)] }
                     }
-                } ?: if (deepSeek) "" else return@mapIndexed msg
+                } ?: if (requiresPassback) "" else return@mapIndexed msg
                 buildJsonObject {
                     msg.forEach { (name, value) -> put(name, value) }
                     if (msg["content"] == JsonNull) put("content", "")

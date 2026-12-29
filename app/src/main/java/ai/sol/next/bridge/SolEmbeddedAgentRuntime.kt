@@ -1969,8 +1969,9 @@ class SolEmbeddedAgentRuntime(
                     it.id == SolProviderGateway.catalogId(route.model, route.baseUrl)
                 }
                 val studio = AiStudioInference()
-                val longReasoning = route.model.contains("gemini", ignoreCase = true) &&
-                    resolveEffectiveEffort(parsedReq, effort) in setOf("high", "xhigh", "extra_high", "max", "ultra", "persistent")
+                val longReasoning = isLongReasoningRequest(
+                    route.model, route.baseUrl, resolveEffectiveEffort(parsedReq, effort), metadata,
+                )
                 var accepted = false
                 fun currentRoute(): Boolean {
                     if (!primaryCurrent() || !liveGrantCurrent()) return false
@@ -2202,6 +2203,9 @@ class SolEmbeddedAgentRuntime(
         @Volatile private var geminiThinkingUnsupportedAt: Long? = null
         private val chatEffortParamUnsupported = ConcurrentHashMap<RouteKey, Long>()
         private val rejectedChatEfforts = ConcurrentHashMap<RouteKey, ConcurrentHashMap<String, Long>>()
+        private val chatReasoningContentRequired = ConcurrentHashMap<RouteKey, Long>()
+        private val chatReasoningContentRejected = ConcurrentHashMap<RouteKey, Long>()
+        private val chatUseMaxCompletionTokens = ConcurrentHashMap<RouteKey, Long>()
         private val nativeReasoningParamUnsupported = ConcurrentHashMap<RouteKey, Long>()
         private val nativeReasoningSummaryUnsupported = ConcurrentHashMap<RouteKey, Long>()
         private val rejectedNativeEfforts = ConcurrentHashMap<RouteKey, ConcurrentHashMap<String, Long>>()
@@ -2211,6 +2215,27 @@ class SolEmbeddedAgentRuntime(
 
         private fun isActiveFlag(flagAt: Long?, route: SolMeshClient.PrimaryRouteSnapshot): Boolean =
             route == initial && isActiveTimestamp(flagAt)
+
+        fun requiresChatReasoningContent(route: SolMeshClient.PrimaryRouteSnapshot): Boolean =
+            isActiveTimestamp(chatReasoningContentRequired[RouteKey.of(route)])
+
+        fun rememberChatReasoningContentRequired(route: SolMeshClient.PrimaryRouteSnapshot) {
+            chatReasoningContentRequired[RouteKey.of(route)] = nanoTime()
+        }
+
+        fun rejectsChatReasoningContent(route: SolMeshClient.PrimaryRouteSnapshot): Boolean =
+            isActiveTimestamp(chatReasoningContentRejected[RouteKey.of(route)])
+
+        fun rememberChatReasoningContentRejected(route: SolMeshClient.PrimaryRouteSnapshot) {
+            chatReasoningContentRejected[RouteKey.of(route)] = nanoTime()
+        }
+
+        fun prefersChatMaxCompletionTokens(route: SolMeshClient.PrimaryRouteSnapshot): Boolean =
+            isActiveTimestamp(chatUseMaxCompletionTokens[RouteKey.of(route)])
+
+        fun rememberChatUseMaxCompletionTokens(route: SolMeshClient.PrimaryRouteSnapshot) {
+            chatUseMaxCompletionTokens[RouteKey.of(route)] = nanoTime()
+        }
 
         fun supportsChatEffort(route: SolMeshClient.PrimaryRouteSnapshot): Boolean =
             !isActiveTimestamp(chatEffortParamUnsupported[RouteKey.of(route)])
@@ -2495,11 +2520,14 @@ class SolEmbeddedAgentRuntime(
         modelMetadata: SolProviderGateway.ModelMetadata? = null,
     ): String? {
         val url = AiStudioInference.chatBase(route.baseUrl) + "/chat/completions"
-        val isDeepSeekFlash = SolProviderGateway.isDeepSeekFamilyTarget(route.model, route.baseUrl) &&
-            SolProviderGateway.isAllowedDeepSeekModel(route.model, route.baseUrl)
-        val requestedMaxOut = cappedOutputTokens(responsesReq, modelMetadata, if (isDeepSeekFlash) 65_536 else null)
+        val requestedMaxOut = cappedOutputTokens(
+            responsesReq,
+            modelMetadata,
+            defaultChatMaxOutputTokens(route.model, route.baseUrl, modelMetadata),
+        )
         val bareModel = ai.sol.next.core.v2.SolAnyModelMasterEngine.normalizeBareModelId(route.model)
-        val useMaxCompletionTokens = ai.sol.next.core.v2.SolAnyModelMasterEngine.isOpenAiReasoningModel(bareModel)
+        val baseUseMaxCompletionTokens = ai.sol.next.core.v2.SolAnyModelMasterEngine.isOpenAiReasoningModel(bareModel) ||
+            (routeSession?.prefersChatMaxCompletionTokens(route) == true)
         val promptCacheKey = (responsesReq["prompt_cache_key"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
         // Parameter negotiation may retry an explicitly rejected request. Keep the translated
         // messages and tool schemas local to this one request, adjusting reasoning_effort in place.
@@ -2513,10 +2541,13 @@ class SolEmbeddedAgentRuntime(
         fun executeChat(
             activeChatEffort: String?,
             recoverMissingState: Boolean = false,
+            stripReasoningOnly: Boolean = false,
+            injectEmptyReasoning: Boolean = false,
             stream: Boolean = true,
             includeStreamUsage: Boolean = true,
             includePromptCacheKey: Boolean = true,
             includeMaxTokens: Boolean = true,
+            useMaxCompletionTokens: Boolean = baseUseMaxCompletionTokens,
             includeParallelToolCalls: Boolean = true,
         ): Pair<Int, String>? {
             val body = when {
@@ -2524,7 +2555,12 @@ class SolEmbeddedAgentRuntime(
                 (translatedBase["reasoning_effort"] as? JsonPrimitive)?.contentOrNull == activeChatEffort -> translatedBase
                 else -> JsonObject(translatedBase + ("reasoning_effort" to JsonPrimitive(activeChatEffort)))
             }
-            val adjusted = if (recoverMissingState) chatWithoutThinking(body) else body
+            val adjusted = when {
+                injectEmptyReasoning -> chatWithEmptyReasoningContent(body)
+                stripReasoningOnly -> chatWithoutReasoningContent(body)
+                recoverMissingState -> chatWithoutThinking(body)
+                else -> body
+            }
             val extras = linkedMapOf<String, JsonElement>("stream" to JsonPrimitive(stream))
             if (stream && includeStreamUsage) {
                 extras["stream_options"] = INCLUDE_STREAM_USAGE
@@ -2578,46 +2614,73 @@ class SolEmbeddedAgentRuntime(
         var cacheKeyAllowed = !studio && promptCacheKey != null && (routeSession?.supportsPromptCacheKey(route) ?: true)
         var maxTokensAllowed = requestedMaxOut != null &&
             (routeSession?.supportsChatMaxTokens(route) ?: true)
+        var sendMaxCompletionTokens = baseUseMaxCompletionTokens
         var parallelToolsAllowed = !studio && (responsesReq["tools"] as? JsonArray)?.isNotEmpty() == true &&
             (routeSession?.supportsParallelToolCalls(route) ?: true)
         var recover = false
+        var stripReasoningOnly = routeSession?.rejectsChatReasoningContent(route) == true
+        var injectEmptyReasoning = !stripReasoningOnly && routeSession?.requiresChatReasoningContent(route) == true
         var (code, raw) = executeChat(
             activeChatEffort = activeEffort,
+            stripReasoningOnly = stripReasoningOnly,
+            injectEmptyReasoning = injectEmptyReasoning,
             stream = streamAllowed,
             includeStreamUsage = streamUsageAllowed,
             includePromptCacheKey = cacheKeyAllowed,
             includeMaxTokens = maxTokensAllowed,
+            useMaxCompletionTokens = sendMaxCompletionTokens,
             includeParallelToolCalls = parallelToolsAllowed,
         ) ?: return null
         // Retry only explicit parameter validation failures, never a started or lost stream.
-        while (code == 400 || code == 422) {
+        var retries = 0
+        while ((code == 400 || code == 422) && retries < 8) {
             val currentEffort = activeEffort
+            val lowerRaw = raw.lowercase(Locale.ROOT)
+            val needsMaxCompletionTokens = maxTokensAllowed && !sendMaxCompletionTokens &&
+                lowerRaw.contains("max_tokens") && lowerRaw.contains("max_completion_tokens") &&
+                (lowerRaw.contains("instead") || lowerRaw.contains("use ") || lowerRaw.contains("unsupported") ||
+                    lowerRaw.contains("not supported"))
+            val isMissingReasoning = lowerRaw.contains("reasoning_content") && (
+                lowerRaw.contains("missing") || lowerRaw.contains("required") ||
+                    lowerRaw.contains("must ") || lowerRaw.contains("cannot be null") ||
+                    lowerRaw.contains("not found") || lowerRaw.contains("expect")
+                )
+            val isUnsupportedReasoning = lowerRaw.contains("reasoning_content") && !isMissingReasoning && (
+                lowerRaw.contains("unknown") || lowerRaw.contains("unrecognized") ||
+                    lowerRaw.contains("extra") || lowerRaw.contains("unsupported") ||
+                    lowerRaw.contains("not supported") || lowerRaw.contains("not allowed") ||
+                    lowerRaw.contains("unexpected") || lowerRaw.contains("forbidden")
+                )
             when {
                 streamAllowed && MobileStreamWire.unsupported(code, raw) -> {
                     streamAllowed = false
                     routeSession?.rememberStreamUnsupported(route)
                 }
                 streamAllowed && streamUsageAllowed &&
-                    (raw.contains("stream_options", true) || raw.contains("include_usage", true)) -> {
+                    (lowerRaw.contains("stream_options") || lowerRaw.contains("include_usage")) -> {
                     streamUsageAllowed = false
                     routeSession?.rememberStreamUsageUnsupported(route)
                 }
-                cacheKeyAllowed && raw.contains("prompt_cache_key", true) -> {
+                cacheKeyAllowed && lowerRaw.contains("prompt_cache_key") -> {
                     cacheKeyAllowed = false
                     routeSession?.rememberPromptCacheKeyUnsupported(route)
                 }
+                needsMaxCompletionTokens -> {
+                    sendMaxCompletionTokens = true
+                    routeSession?.rememberChatUseMaxCompletionTokens(route)
+                }
                 maxTokensAllowed &&
-                    (raw.contains("max_tokens", true) || raw.contains("max_completion_tokens", true)) -> {
+                    (lowerRaw.contains("max_tokens") || lowerRaw.contains("max_completion_tokens")) -> {
                     maxTokensAllowed = false
                     routeSession?.rememberChatMaxTokensUnsupported(route)
                 }
-                parallelToolsAllowed && raw.contains("parallel_tool_calls", true) -> {
+                parallelToolsAllowed && lowerRaw.contains("parallel_tool_calls") -> {
                     parallelToolsAllowed = false
                     routeSession?.rememberParallelToolCallsUnsupported(route)
                 }
                 currentEffort != null &&
-                    (raw.contains("reasoning_effort", true) ||
-                        (raw.contains("reasoning", true) && raw.contains("effort", true))) -> {
+                    (lowerRaw.contains("reasoning_effort") ||
+                        (lowerRaw.contains("reasoning") && lowerRaw.contains("effort"))) -> {
                     if (routeSession != null) {
                         when (val nextDecision = routeSession.handleChatEffortRejection(route, currentEffort, raw, levels)) {
                             is ChatEffortDecision.Use -> activeEffort = nextDecision.effort
@@ -2635,21 +2698,38 @@ class SolEmbeddedAgentRuntime(
                         }
                     }
                 }
-                !recover && raw.contains("reasoning_content", true) &&
-                    SolProviderGateway.isDeepSeekFamilyTarget(route.model, route.baseUrl) -> {
-                        activeEffort = null
-                        effortAllowed = false
-                        recover = true
-                    }
+                !stripReasoningOnly && !injectEmptyReasoning && isUnsupportedReasoning -> {
+                    stripReasoningOnly = true
+                    routeSession?.rememberChatReasoningContentRejected(route)
+                }
+                !recover && !injectEmptyReasoning && lowerRaw.contains("reasoning_content") -> {
+                    activeEffort = null
+                    effortAllowed = false
+                    recover = true
+                }
+                recover && !stripReasoningOnly && !injectEmptyReasoning && lowerRaw.contains("thinking") && !isMissingReasoning -> {
+                    recover = false
+                    stripReasoningOnly = true
+                }
+                (recover || stripReasoningOnly) && !injectEmptyReasoning && lowerRaw.contains("reasoning_content") -> {
+                    recover = false
+                    stripReasoningOnly = false
+                    injectEmptyReasoning = true
+                    routeSession?.rememberChatReasoningContentRequired(route)
+                }
                 else -> break
             }
+            retries++
             val retry = executeChat(
                 activeChatEffort = activeEffort,
                 recoverMissingState = recover,
+                stripReasoningOnly = stripReasoningOnly,
+                injectEmptyReasoning = injectEmptyReasoning,
                 stream = streamAllowed,
                 includeStreamUsage = streamUsageAllowed,
                 includePromptCacheKey = cacheKeyAllowed,
                 includeMaxTokens = maxTokensAllowed,
+                useMaxCompletionTokens = sendMaxCompletionTokens,
                 includeParallelToolCalls = parallelToolsAllowed,
             ) ?: return null
             code = retry.first
@@ -4221,6 +4301,38 @@ class SolEmbeddedAgentRuntime(
             val requested = (request["max_output_tokens"] as? JsonPrimitive)?.intOrNull?.takeIf { it > 0 }
             val desired = requested ?: default ?: return null
             return metadata?.outputLimit()?.coerceAtMost(desired) ?: desired
+        }
+
+        internal fun defaultChatMaxOutputTokens(
+            model: String,
+            baseUrl: String,
+            metadata: SolProviderGateway.ModelMetadata? = null,
+        ): Int {
+            val isDeepSeekFlash = SolProviderGateway.isDeepSeekFamilyTarget(model, baseUrl) &&
+                SolProviderGateway.isAllowedDeepSeekModel(model, baseUrl)
+            val isReasoning = isDeepSeekFlash ||
+                metadata?.supportsReasoning == true ||
+                (metadata?.supportsReasoning != false && SolWebModelCatalog.isKnownReasoningModel(model))
+            return if (isReasoning) 65_536 else 16_384
+        }
+
+        internal fun isLongReasoningRequest(
+            model: String,
+            baseUrl: String,
+            effectiveEffort: String,
+            metadata: SolProviderGateway.ModelMetadata? = null,
+        ): Boolean {
+            if (SolWebModelCatalog.isNonReasoningUtilityModel(model) || metadata?.supportsReasoning == false) {
+                return false
+            }
+            val effortKey = effectiveEffort.trim().lowercase(Locale.ROOT)
+            if (effortKey in setOf("none", "off", "disabled", "0", "minimal", "low")) return false
+            val isReasoningTarget = metadata?.supportsReasoning == true ||
+                SolWebModelCatalog.isKnownReasoningModel(model) ||
+                SolProviderGateway.isDeepSeekFamilyTarget(model, baseUrl)
+            val highEffort = effortKey in setOf("high", "xhigh", "extra_high", "max", "ultra", "persistent")
+            return (highEffort && (model.contains("gemini", ignoreCase = true) || isReasoningTarget)) ||
+                (isReasoningTarget && effortKey in setOf("", "auto", "enabled"))
         }
 
         internal fun nextFallbackChatEffort(current: String, levels: List<String> = emptyList()): String? =
@@ -6350,6 +6462,35 @@ class SolEmbeddedAgentRuntime(
             ))
         }
 
+        internal fun chatWithoutReasoningContent(body: JsonObject): JsonObject {
+            val messages = body.getValue("messages").jsonArray.map { message ->
+                JsonObject(message.jsonObject - "reasoning_content")
+            }
+            return JsonObject((body - "thinking") + ("messages" to JsonArray(messages)))
+        }
+
+        internal fun chatWithEmptyReasoningContent(body: JsonObject): JsonObject {
+            val rawMessages = body.getValue("messages").jsonArray.map { it.jsonObject }
+            val lastUser = rawMessages.indexOfLast { it["role"]?.jsonPrimitive?.contentOrNull == "user" }
+            val messages = rawMessages.mapIndexed { index, message ->
+                val calls = message["tool_calls"] as? JsonArray
+                if (index > lastUser &&
+                    message["role"]?.jsonPrimitive?.contentOrNull == "assistant" &&
+                    !calls.isNullOrEmpty() &&
+                    (message["reasoning_content"] == null || message["reasoning_content"] == JsonNull)
+                ) {
+                    buildJsonObject {
+                        message.forEach { (k, v) -> put(k, v) }
+                        if (message["content"] == JsonNull) put("content", "")
+                        put("reasoning_content", "")
+                    }
+                } else {
+                    message
+                }
+            }
+            return JsonObject((body - "thinking") + ("messages" to JsonArray(messages)))
+        }
+
         private val imageTypes = setOf("input_image", "image_url")
         private val fileTypes = setOf("input_file", "file", "input_audio", "input_video", "file_url")
         private val imagePrefix = Regex("^data:(image/(?:png|jpe?g|webp|gif));base64,", RegexOption.IGNORE_CASE)
@@ -6648,7 +6789,10 @@ class SolEmbeddedAgentRuntime(
                 }
             }.orEmpty()
             val result = translatedSse(text, restoreNamespaces(calls, request), chatResp, replay?.googleStudio == true)
-            replay?.remember(calls.map { it.callId }, msg?.get("reasoning_content"))
+            val rc = msg?.get("reasoning_content")
+            val rcStr = (rc as? JsonPrimitive)?.takeIf { it.isString }?.content
+            val reasoningField = if (!rcStr.isNullOrEmpty()) rc else msg?.get("reasoning")?.takeUnless { it is JsonNull } ?: rc
+            replay?.remember(calls.map { it.callId }, reasoningField)
             signatures.forEach { (id, signature) -> replay?.rememberGeminiSignature(id, signature) }
             return result
         }

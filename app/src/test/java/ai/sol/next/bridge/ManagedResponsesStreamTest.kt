@@ -786,6 +786,32 @@ class ManagedResponsesStreamTest {
         assertEquals(JsonPrimitive(8), counts["total_tokens"])
     }
 
+    @Test fun byokChatToleratesNullCountsMissingChoicesOutOfOrderToolsAndReasoningFallback() {
+        val route = ToolReasoningCache().Route("owner", "https://integrate.api.nvidia.com/v1", "moonshotai/kimi-k2.6")
+        val toolsReq = Json.parseToJsonElement(
+            """{"tools":[{"type":"function","name":"alpha"},{"type":"function","name":"beta"}]}""",
+        ).jsonObject
+        val stream = buildString {
+            append("event: meta\n")
+            append("""data: {"id":12345,"object":"chat.completion.chunk"}""" + "\n\n")
+            append("""data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":0,"total_tokens":10}}""" + "\n\n")
+            append("""data: {"choices":[{"index":null,"delta":{"role":"model","reasoning_content":"","reasoning":"step-thought"}}]}""" + "\n\n")
+            append("""data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"c2","type":"function","function":{"name":"beta","arguments":"{}"}},{"index":0,"id":"c1","type":"function","function":{"name":"alpha","arguments":"{}"}}]}}]}""" + "\n\n")
+            append("""data: {"choices":[{"index":0,"delta":{},"finish_reason":"function_call"}]}""" + "\n\n")
+            append("""data: {"choices":[{"index":0,"delta":{"refusal":"","annotations":[]},"finish_reason":null}]}""" + "\n\n")
+            append("""data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5,"total_tokens":15,"prompt_tokens_details":{"cached_tokens":null},"completion_tokens_details":{"reasoning_tokens":null}}}""" + "\n\n")
+            append("data: [DONE]\n\n")
+            append(": trailing-comment")
+        }
+        val wire = chat(stream, replay = route, request = toolsReq)
+        val parsed = events(wire)
+        assertEquals("response.completed", parsed.last().type())
+        val items = parsed.last().getValue("response").jsonObject.getValue("output").jsonArray
+        assertEquals(listOf(JsonPrimitive("c1"), JsonPrimitive("c2")), items.map { it.jsonObject["call_id"] })
+        assertEquals(JsonPrimitive("step-thought"), replayed(route, "c1"))
+        assertEquals(JsonPrimitive("step-thought"), replayed(route, "c2"))
+    }
+
     private val patchReq = Json.parseToJsonElement("""
         {"tools":[{"type":"custom","name":"apply_patch","format":{"type":"grammar","syntax":"lark"}}],"input":"edit"}
     """).jsonObject

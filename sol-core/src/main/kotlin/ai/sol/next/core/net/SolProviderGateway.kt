@@ -50,6 +50,26 @@ object SolProviderGateway {
     }
 
     /**
+     * Returns true for model families known to require `reasoning_content` passback on
+     * assistant tool-call turns within an active user turn (even as `""` when uncached).
+     */
+    fun requiresReasoningContentPassback(modelId: String, baseUrl: String = ""): Boolean {
+        if (isDeepSeekFamilyTarget(modelId, baseUrl)) return true
+        val bare = modelId.trim().lowercase(Locale.ROOT)
+            .substringAfterLast('/')
+            .substringBefore(':')
+        return bare.startsWith("kimi-k2.5") ||
+            bare.startsWith("kimi-k2.6") ||
+            bare.startsWith("kimi-k2-thinking") ||
+            bare.startsWith("kimi-k3") ||
+            bare.startsWith("glm-4.5") ||
+            bare.startsWith("glm-4.6") ||
+            bare.startsWith("glm-4.7") ||
+            bare.startsWith("glm-5") ||
+            bare.startsWith("glm-z1")
+    }
+
+    /**
      * DeepSeek V4.1 Flash Exclusive Policy:
      * Only DeepSeek V4.1 Flash (`deepseek-flash` / `deepseek-v4.1-flash` / `deepseek-v41-flash`)
      * is permitted among DeepSeek models. All non-DeepSeek models pass through untouched.
@@ -169,8 +189,10 @@ object SolProviderGateway {
         val outputModalities: List<String> = emptyList(),
         val supportsGenerateContent: Boolean? = null,
     ) {
+        // CC Switch catalogs use "enabled" as a boolean capability marker, never a wire reasoning_effort value.
         val supportedLevels: List<String>
-            get() = if (supportsReasoning == false) emptyList() else reasoningEfforts.mapNotNull(::validEffort).distinct()
+            get() = if (supportsReasoning == false) emptyList()
+                else reasoningEfforts.mapNotNull(::validEffort).filterNot { it == "enabled" }.distinct()
 
         /** Match exact vendor levels before considering aliases. Never invent a wire value. */
         fun matchEffort(value: String): String? {
