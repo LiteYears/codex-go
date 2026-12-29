@@ -28,9 +28,22 @@ internal class MobaTargetRefiner {
     private var sequence = 0L
     val generation get() = identity.generation
     val confirmed get() = identity.confirmed
+    private var shapeOK = true
+    private var patch = IntArray(0)
+    private var areaSamples = 0
+    private var anchorArea = 0f
+    private var anchorTint = 0
+    private var lastSizeSample = 0
+    private var priorSizeSample = 0
+    private var appearanceGeneration = -1L
+    val reliable get() = identity.reliable && shapeOK
 
     fun reset() {
         identity.clear()
+        areaSamples = 0
+        lastSizeSample = 0
+        priorSizeSample = 0
+        shapeOK = true
     }
 
     /** On-device timestamps include dropped frames. Unclocked observations are useful for replay. */
@@ -39,6 +52,75 @@ internal class MobaTargetRefiner {
         // The native fallback can include motion and the centroid of several
         // red objects. Preserve hazard/health, never shoot that centroid.
         return if (confirmed) result else result.copy(enemyWeightedX = 0f, enemyWeightedY = 0f, enemyWeight = 0f)
+    }
+
+    // A small native-resolution colour mask preserves subtle shape differences
+    // that disappear at the motion tracker's coarser sampling pitch. An ambiguous
+    // crossing must never teach us a new reference for the previous subject.
+    private val probe = object : MobaIdentityLock.AreaProbe {
+        var frame: Bitmap? = null
+        var height = 0f
+        var middleX = 0f
+        var middleY = 0f
+        var radius = 0
+
+        override fun area(x: Float, y: Float, tint: Int): Int {
+            val bitmap = frame ?: return -1
+            val cx = (middleX + x * height).roundToInt()
+            val cy = (middleY + y * height).roundToInt()
+            val side = radius * 2 + 1
+            val length = side * side
+            if (cx - radius < 0 || cy - radius < 0 || cx + radius >= bitmap.width ||
+                cy + radius >= bitmap.height) return -1
+            if (patch.size < length) patch = IntArray(length)
+            bitmap.getPixels(patch, 0, side, cx - radius, cy - radius, side, side)
+            var area = 0
+            for (i in 0 until length) if (colorDistance(patch[i], tint) <= 324) area++
+            return area
+        }
+    }
+
+    private fun consistentShape(bitmap: Bitmap, vp: ViewportRect): Boolean {
+        val tint = identity.tint
+        val area: Int
+        probe.height = (bitmap.height - 1) * (vp.bottom - vp.top) / 999f + 1f
+        probe.middleX = (bitmap.width - 1) * (vp.left + vp.right) / 1998f
+        probe.middleY = (bitmap.height - 1) * (vp.top + vp.bottom) / 1998f
+        probe.radius = (probe.height * .055f).roundToInt().coerceIn(4, 112)
+        val side = 2 * probe.radius + 1
+        // No more than three small probes or 64 Ki pixels in a single frame.
+        val budget = minOf(2, 65536 / (side * side) - 1)
+        probe.frame = bitmap
+        try {
+            area = probe.area(identity.x, identity.y, tint)
+            if (area < 0) return false
+            if (identity.contested && areaSamples >= 4 &&
+                identity.reconsider(anchorArea, anchorTint, area, budget, probe)) return false
+        } finally {
+            probe.frame = null
+        }
+        if (areaSamples == 0 || !identity.contested && colorDistance(tint, anchorTint) > 900) {
+            anchorArea = area.toFloat()
+            anchorTint = tint
+            areaSamples = 1
+        } else if (!identity.contested || areaSamples < 4 && colorDistance(tint, anchorTint) < 400) {
+            areaSamples = minOf(20, areaSamples + 1)
+            anchorArea += (area - anchorArea) / areaSamples
+        }
+        if (appearanceGeneration != generation) {
+            appearanceGeneration = generation
+            priorSizeSample = 0
+            lastSizeSample = 0
+        }
+        // Hold the reference fixed while similar tracks compete. Reject a
+        // large change immediately, suppress isolated one-frame mask noise.
+        val median = area.coerceIn(minOf(priorSizeSample, lastSizeSample), maxOf(priorSizeSample, lastSizeSample))
+        priorSizeSample = lastSizeSample
+        lastSizeSample = area
+        if (!identity.contested) return true
+        if (areaSamples < 4 || anchorArea < 80f || colorDistance(tint, anchorTint) > 400) return false
+        return kotlin.math.abs(area - anchorArea) <= maxOf(12f, anchorArea * 0.063f) &&
+            kotlin.math.abs(median - anchorArea) <= maxOf(8f, anchorArea * 0.028f)
     }
 
     private fun fallback(observation: MobaServoObservation): MobaServoObservation {
@@ -54,8 +136,19 @@ internal class MobaTargetRefiner {
     ): MobaServoObservation {
         if (bitmap.isRecycled) return fallback(observation)
         return try {
-            refineRows(bitmap.width, bitmap.height, vp, observation, clock) { x, y, width, dest ->
+            val out = refineRows(bitmap.width, bitmap.height, vp, observation, clock) { x, y, width, dest ->
                 bitmap.getPixels(dest, 0, width, x, y, width, 1)
+            }
+            if (!identity.reliable) {
+                lastSizeSample = 0
+                priorSizeSample = 0
+            }
+            val selected = generation
+            shapeOK = clock == null || !identity.reliable || consistentShape(bitmap, vp)
+            if (selected == generation) out else {
+                val aspect = (bitmap.width * vp.width) / (bitmap.height * vp.height)
+                out.copy(enemyWeightedX = identity.x * out.enemyWeight / aspect,
+                    enemyWeightedY = identity.y * out.enemyWeight)
             }
         } catch (_: IllegalStateException) {
             // A hardware or concurrently retired bitmap cannot be read via getPixels.

@@ -896,6 +896,20 @@ internal fun CodexMobileRoot(
         else if (mayShowOffer) modelNotice?.refresh()
     }
     val modelOffer = if (mayShowOffer && modelNotice?.available == true) "plans" else ""
+    val shareCommunityCount = visible && interactive && channel?.acknowledged == true &&
+        lifecycle.value == Lifecycle.State.RESUMED && account != null && !tasks && !running && !preview && failure == null
+    LaunchedEffect(channel, connected, shareCommunityCount) {
+        val port = channel ?: return@LaunchedEffect
+        if (!shareCommunityCount) return@LaunchedEffect
+        while (isActive && port.acknowledged) {
+            val totals = withContext(Dispatchers.IO) { MobileCommunityFeed.read() }
+            if (!isActive || channel !== port || !port.acknowledged) break
+            port.post(JSONObject().put("type", "community-counts")
+                .put("downloads", totals?.downloads ?: JSONObject.NULL)
+                .put("updatedAt", totals?.updatedAt ?: JSONObject.NULL))
+            delay(60_000L)
+        }
+    }
     var webDocument by remember { mutableIntStateOf(0) }
     var tabs by remember(epoch) { mutableStateOf(MobileTabs()) }
     val documentTabs = tabs

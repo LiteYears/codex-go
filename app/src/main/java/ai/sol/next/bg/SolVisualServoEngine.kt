@@ -1205,7 +1205,7 @@ object SolVisualServoEngine {
                             cancelTouches()
                             return@synchronized
                         }
-                        if (!plan.stepTracked(now, obs, aspect, targetRefiner.generation)) {
+                        if (!plan.stepVisible(now, obs, aspect, targetRefiner.generation, targetRefiner.reliable)) {
                             // Cancel the entire pointer group without erasing visual
                             // history. A merged target must not trigger UP or force
                             // an immediate handoff to a different visible body.

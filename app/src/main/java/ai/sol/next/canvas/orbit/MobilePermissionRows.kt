@@ -274,7 +274,7 @@ internal fun MobilePermissionRows(
     val context = LocalContext.current
     val language = LocalSolLanguage.current.code
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    var visited by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var visited by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     var revision by remember { mutableIntStateOf(-1) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
     var returned by rememberSaveable { mutableStateOf<String?>(null) }
@@ -361,7 +361,7 @@ internal fun MobilePermissionRows(
     // Launch from a fresh OS inventory only. Never use resultCode to infer a grant.
     LaunchedEffect(automaticReview, lifecycle, rows, revision, refresh, pending, returned) {
         if (!automaticReview) {
-            if (visited.isNotEmpty()) visited = arrayListOf()
+            if (visited.isNotEmpty()) visited = emptyList()
             return@LaunchedEffect
         }
         val current = rows ?: return@LaunchedEffect
@@ -370,7 +370,7 @@ internal fun MobilePermissionRows(
         if (next == null || cancelled != null || unavailable != null) {
             onReviewFinished(current.isNotEmpty() && current.none { it.missing })
         } else {
-            visited = ArrayList(visited + next.entry.id)
+            visited = visited + next.entry.id
             select(next)
         }
     }

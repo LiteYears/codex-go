@@ -192,20 +192,6 @@ internal fun MobileChatFrame(
     }
     val health = permissionGuard.accessibilityHealth
     val missing = remember(inventory, health) { missingMobilePermissions(inventory, health) }
-    var autoHealedOnce by remember(app, helperConnected) { mutableStateOf(false) }
-    LaunchedEffect(resumed, helperConnected, missing) {
-        if (resumed && helperConnected && missing.isNotEmpty() && !autoHealedOnce && ai.sol.next.BuildConfig.SOL_CODEX_MOBILE) {
-            autoHealedOnce = true
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    ai.sol.next.os.SolRomAdapter.applyCodexMobileAutoAllShellSetup(app) { cmd ->
-                        app.bgHelper.runShellCommand(cmd)
-                    }
-                }
-                runCatching { app.permissionGuardian.checkAndHealOnce(force = true) }
-            }
-        }
-    }
     val needsSetup = showAccessibility && (failed || missing.isNotEmpty())
     val inset = if (targets.isEmpty() && !needsSetup) Modifier else Modifier.statusBarsPadding().displayCutoutPadding()
     Column(Modifier.fillMaxSize().background(background).then(inset)) {

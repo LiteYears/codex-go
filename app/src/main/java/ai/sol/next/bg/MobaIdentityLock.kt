@@ -41,6 +41,8 @@ internal class MobaIdentityLock {
         var vy = 0f
         var match = -1
         var missed = 0
+        var checkedAt = -1L
+        var matches = 0
         val times = LongArray(HISTORY)
         val xs = FloatArray(HISTORY)
         val ys = FloatArray(HISTORY)
@@ -59,6 +61,8 @@ internal class MobaIdentityLock {
             vy = 0f
             active = true
             strip = b.strip
+            checkedAt = -1L
+            matches = 0
             anchor = b.tint
             observe(b, time)
         }
@@ -121,6 +125,23 @@ internal class MobaIdentityLock {
         private set
     var confirmed = false
         private set
+    // Tracking can continue while firing is unsafe. Never use a predicted
+    // point, a health strip by itself or a merged centre to authorize a cast.
+    var reliable = false
+        private set
+    private var stableAt = -1L
+    private var stableFrom = -1L
+    private var stableLock = -1L
+    private var uncertainUntil = -1L
+    private var limited = false
+    private var nextProbe = 0
+    private var mismatches = 0
+    private var inspectedAt = -1L
+    private var inspectedLock = -1L
+    var tint = 0
+        private set
+    private var similarAt = -1L
+    val contested get() = similarAt >= 0L && time - similarAt in 0L..900L
     var generation = 0L
         private set
 
@@ -130,18 +151,29 @@ internal class MobaIdentityLock {
         empty = false
         count = 0
         time = -1L
+        reliable = false
+        stableAt = -1L
+        uncertainUntil = -1L
+        similarAt = -1L
+        inspectedAt = -1L
         confirmed = false
     }
 
     fun begin(now: Long) {
         if (time >= 0 && now - time !in 0L..150L) clear()
+        if (!confirmed) stableAt = -1L
         count = 0
+        limited = false
+        reliable = false
         confirmed = false
         time = now
     }
 
     fun add(x: Float, y: Float, width: Float, height: Float, area: Int, tint: Int, strip: Boolean) {
-        if (count >= LIMIT) return
+        if (count >= LIMIT) {
+            limited = true
+            return
+        }
         val b = bodies[count++]
         b.x = x
         b.y = y
@@ -257,6 +289,94 @@ internal class MobaIdentityLock {
         }
     }
 
+    interface AreaProbe {
+        fun area(x: Float, y: Float, tint: Int): Int
+    }
+
+    // Validate an established lock against a small, rotating set of measured
+    // alternatives. One contradictory frame or two equally good witnesses
+    // cannot trigger a handoff. This method runs only for lookalike targets.
+    fun reconsider(reference: Float, color: Int, measured: Int, budget: Int, probe: AreaProbe): Boolean {
+        if (!confirmed || focus < 0 || !contested || limited || reference < 80f || budget < 1) return false
+        if (time - inspectedAt !in 1L..75L || inspectedLock != generation || inspectedAt < 0) mismatches = 0
+        inspectedAt = time
+        inspectedLock = generation
+        val error = abs(measured - reference)
+        if (error <= reference * .024f) {
+            mismatches = 0
+            return false
+        }
+        mismatches++
+        var remaining = budget
+        var scanned = 0
+        var winner = -1
+        var alternatives = 0
+        while (scanned++ < LIMIT) {
+            val k = nextProbe
+            nextProbe = (k + 1) % LIMIT
+            val t = tracks[k]
+            if (k == focus || !t.active || t.match < 0 || t.seen < 3 || t.strip) continue
+            val b = bodies[t.match]
+            if (b.merged || hasSeparateNeighbour(b)) continue
+            val dr = (color ushr 16 and 255) - (b.tint ushr 16 and 255)
+            val dg = (color ushr 8 and 255) - (b.tint ushr 8 and 255)
+            val db = (color and 255) - (b.tint and 255)
+            if (dr*dr + dg*dg + db*db > 400) continue
+            val size = probe.area(b.x, b.y, b.tint)
+            val fresh = t.checkedAt >= 0 && time - t.checkedAt in 1L..100L
+            t.checkedAt = time
+            if (size > 0 && abs(size - reference) < reference * .015f) {
+                t.matches = if (fresh) t.matches + 1 else 1
+                if (t.matches >= 2) winner = k
+            } else t.matches = 0
+            if (--remaining == 0) break
+        }
+        if (winner < 0 || mismatches < 3) return false
+        for (k in tracks.indices) {
+            val t = tracks[k]
+            if (k != focus && t.active && t.matches > 0 && time - t.checkedAt in 0L..100L) alternatives++
+        }
+        if (alternatives != 1) return false
+        val found = bodies[tracks[winner].match]
+        focus = winner
+        generation++
+        x = found.x
+        y = found.y
+        tint = found.tint
+        reliable = false
+        stableAt = -1L
+        mismatches = 0
+        return true
+    }
+
+    private fun measureTrust(b: Body, t: Track): Boolean {
+        // During overlap even the best assignment can be a plausible impostor.
+        // Compare identity witnesses separately from the visual tracking score.
+        val gap = time - stableAt
+        val changed = stableLock != generation
+        tint = b.tint
+        for (j in 0 until count) {
+            val other = bodies[j]
+            if (other === b || other.strip || b.strip) continue
+            val dr = (b.tint ushr 16 and 255) - (other.tint ushr 16 and 255)
+            val dg = (b.tint ushr 8 and 255) - (other.tint ushr 8 and 255)
+            val db = (b.tint and 255) - (other.tint and 255)
+            if (dr * dr + dg * dg + db * db < 400) similarAt = time
+        }
+        val crowded = hasSeparateNeighbour(b)
+        val suspect = t.seen > 1 && (b.area !in t.area * 0.58f..t.area * 1.42f ||
+            abs(b.x - t.px) > 0.044f || abs(b.y - t.py) > 0.044f)
+        if (limited || b.strip || b.merged || crowded || suspect) {
+            stableAt = -1L
+            if (suspect || crowded) uncertainUntil = time + 70L
+            return false
+        }
+        if (changed || stableAt < 0L || gap !in 1L..65L) stableFrom = time
+        stableAt = time
+        stableLock = generation
+        return t.seen >= 3 && time - stableFrom >= 32L && time >= uncertainUntil
+    }
+
     /** Match each body at most once. Never substitute a predicted point for a visible one. */
     fun select(): Boolean {
         for (i in tracks.indices) {
@@ -361,6 +481,7 @@ internal class MobaIdentityLock {
         val b = bodies[chosen]
         x = b.x
         y = b.y
+        reliable = measureTrust(b, tracks[focus])
         confirmed = true
         return true
     }

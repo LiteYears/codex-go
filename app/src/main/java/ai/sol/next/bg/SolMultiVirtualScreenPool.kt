@@ -1419,17 +1419,7 @@ class SolMultiVirtualScreenPool(private val app: SolNextApp) {
                     }
                     for (slot in wanted) restoreSlot(slot, null)
                     if (BuildConfig.SOL_CODEX_MOBILE) {
-                        // 1. Full zero-click shell permission auto-configuration (Accessibility + notifications +
-                        //    battery whitelist + all declared on-demand capabilities via user-authorized uid=2000 shell)
-                        scope.launch(Dispatchers.IO) {
-                            runCatching {
-                                ai.sol.next.os.SolRomAdapter.applyCodexMobileAutoAllShellSetup(app) { cmd ->
-                                    app.bgHelper.runShellCommand(cmd)
-                                }
-                            }
-                            runCatching { app.permissionGuardian.checkAndHealOnce(force = true) }
-                        }
-                        // 2. Pre-warm launchable app index & 1 silent standby Skydive VirtualDisplay so
+                        // Pre-warm launchable app index & 1 silent standby Skydive VirtualDisplay so
                         //    the first Codex CLI phone command acts in <200ms with zero cold-provision delay!
                         scope.launch(Dispatchers.IO) {
                             runCatching { app.skydiveCore.prewarmAppIndex() }

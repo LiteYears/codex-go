@@ -61,6 +61,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -254,7 +255,7 @@ internal fun SolFeaturePermissionsScreen(
     }
 
     var settingsStep by rememberSaveable { mutableStateOf<WirelessAutoSetupStep?>(null) }
-    var settingsAt by rememberSaveable { mutableStateOf(0L) }
+    var settingsAt by rememberSaveable { mutableLongStateOf(0L) }
     var returnedFromSettings by rememberSaveable { mutableStateOf(false) }
     fun openSetupPage(step: WirelessAutoSetupStep) {
         returnedFromSettings = false
@@ -389,14 +390,8 @@ internal fun SolFeaturePermissionsScreen(
         }
     }
 
-    // Verify configuration on connection. Protected grants still require Android's UI.
-    // Wait until env.loaded == true so returning to Settings when already ready never flickers or re-runs shell setup.
-    LaunchedEffect(helperConnected, env.loaded, wirelessState.paired) {
-        if (isCodexMobile && env.loaded && helperConnected && (!allCoreReady || app.wirelessAdb.adminReview.ready.value != null)) {
-            triggerFullAutoGrant(force = false)
-        }
-    }
-
+    // Reconnection refreshes the inventory above. Run setup only in
+    // response to the user's setup action, never just because a binder returned.
     // Pairing authorizes the transport only. Android owns the optional lock-screen grant.
     val adminReview = app.wirelessAdb.adminReview
     val adminTicket by adminReview.ready.collectAsState()
@@ -575,7 +570,7 @@ internal fun SolFeaturePermissionsScreen(
                                 WirelessAutoSetupStep.ALL_READY ->
                                     solTr("本机助手在线，核心权限已就绪", "Local helper online · Core permissions ready")
                                 WirelessAutoSetupStep.AUTO_CONFIGURING ->
-                                    solTr("本机助手在线，正在检查权限", "Local helper online · Checking permissions")
+                                    solTr("本机助手在线，还有权限待确认", "Local helper online · Review permissions")
                                 WirelessAutoSetupStep.SHIZUKU_FAST_TRACK ->
                                     if (shizuku.permissionGranted) {
                                         solTr("Shizuku 已授权，可直接启动本机助手", "Shizuku authorized · Start the local helper")
@@ -797,8 +792,8 @@ internal fun SolFeaturePermissionsScreen(
                             WirelessAutoSetupStep.AUTO_CONFIGURING -> {
                                 Text(
                                     text = autoSetupHint.ifBlank { lastAutoSetupSummary }.takeIf { it.isNotBlank() }?.let(SolLabels::show) ?: solTr(
-                                        "正在检查无障碍、通知和后台运行权限。可在下方查看进度。",
-                                        "Checking accessibility, notifications and background access. See progress below.",
+                                        "下方列出了仍需确认的权限。重连不会重新打开你已关闭的权限。",
+                                        "Review outstanding permissions below. Reconnecting will not undo your permission choices.",
                                     ),
                                     color = palette.ink2,
                                     style = SolType.Body,

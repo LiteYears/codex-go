@@ -121,7 +121,12 @@ internal class MobaTouchPlanner(
     }
 
     /** A change of identity is a lost lock even when the new target is on the same bearing. */
-    fun stepTracked(now: Long, obs: MobaServoObservation, aspect: Float, generation: Long): Boolean {
+    fun stepTracked(now: Long, obs: MobaServoObservation, aspect: Float, generation: Long): Boolean =
+        stepVisible(now, obs, aspect, generation, true)
+
+    fun stepVisible(
+        now: Long, obs: MobaServoObservation, aspect: Float, generation: Long, reliable: Boolean,
+    ): Boolean {
         if (generation != identity) {
             identity = generation
             lockedAt = -1L
@@ -130,11 +135,14 @@ internal class MobaTouchPlanner(
             count = 0
             if (right != Right.FREE) return false
         }
-        return step(now, obs, aspect)
+        return advance(now, obs, aspect, reliable)
     }
 
     /** False means the current gesture must be cancelled, even if the next frame is valid. */
-    fun step(now: Long, obs: MobaServoObservation, aspect: Float): Boolean {
+    fun step(now: Long, obs: MobaServoObservation, aspect: Float): Boolean =
+        advance(now, obs, aspect, true)
+
+    private fun advance(now: Long, obs: MobaServoObservation, aspect: Float, reliable: Boolean): Boolean {
         count = 0
         cast = false
         healing = false
@@ -181,7 +189,10 @@ internal class MobaTouchPlanner(
             lockedAt = -1L
             turnPerMs = 0f
         }
-        locked = detected && now - lockedAt >= 48L
+        locked = reliable && detected && now - lockedAt >= 48L
+        // Android cancels the entire pointer group. Never synthesize an UP
+        // during occlusion, including when an auxiliary skill is in progress.
+        if (!reliable && held and 4 != 0) return false
         // UP may trigger a basic attack too. Cancel before switching targets.
         if (!locked && right != Right.FREE) return false
 
@@ -220,7 +231,7 @@ internal class MobaTouchPlanner(
             val ramp = (elapsed / 55f).coerceAtMost(1f)
             pointer(0, true, layout.joyX + smoothX * ramp * radiusX, layout.joyY + smoothY * ramp * radiusY)
         }
-        if (!attack) return true
+        if (!attack || !reliable) return true
         when (right) {
             Right.FREE -> if (locked && now >= nextAction) {
                 rightDown = now

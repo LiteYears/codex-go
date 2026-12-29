@@ -165,12 +165,12 @@ internal fun ModelQuickStart(
                     hasRoute && selected != null && available -> solTr("账号可用，已核对额度。", "Account and credit checked.")
                     hasRoute && selected != null -> solTr("暂时无法确认内置额度。", "Couldn’t confirm available credit.")
                     hasRoute -> solTr("已保留当前设置。", "Your current settings are preserved.")
-                    available && offer?.trialOnly == true -> solTr("体验额度可用，无需 API 密钥。", "Trial credit available. No API key needed.")
+                    available && offer?.trialOnly == true -> solTr("额度可用，无需 API 密钥。", "Credit available. No API key needed.")
                     available || linking -> solTr("无需填写密钥、选模型或设置接口。", "No key, model choice or endpoint required.")
                     else -> solTr("也可以导入自己的模型服务。", "You can also connect your own provider.")
                 }, color = palette.ink2, style = SolType.Body.copy(fontSize = 14.sp, lineHeight = 20.sp))
                 if ((!hasRoute || selected != null) && (linking || offer?.trialOnly == true)) {
-                    BuiltInTrialNotice(palette)
+                    BuiltInBillingNotice(palette)
                 }
             }
         }
